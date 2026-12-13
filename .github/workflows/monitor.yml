@@ -1,9 +1,7 @@
 name: Musinsa Used Monitor
 
 on:
-  schedule:
-    # 10분마다 자동 실행 (정각 혼잡을 피하기 위해 비정각 분 사용)
-    - cron: "3,13,23,33,43,53 * * * *"
+  # cron-job.org에서 10분마다 workflow_dispatch로 정확하게 호출합니다.
   workflow_dispatch:
     inputs:
       test_notify:

@@ -1,0 +1,55 @@
+name: Musinsa Used Monitor
+
+on:
+  schedule:
+    # 10분마다 자동 실행 (GitHub Actions 정책상 몇 분 오차가 있을 수 있음)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_notify:
+        description: "텔레그램 테스트 알림 즉시 전송 여부"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: musinsa-used-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Restore & save monitor state cache
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: musinsa-used-state-${{ github.run_id }}
+          restore-keys: |
+            musinsa-used-state-
+
+      - name: Run Musinsa Used monitor
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INCREASE_THRESHOLD: ${{ vars.INCREASE_THRESHOLD || '50' }}
+          WINDOW_MINUTES: ${{ vars.WINDOW_MINUTES || '60' }}
+          COOLDOWN_MINUTES: ${{ vars.COOLDOWN_MINUTES || '30' }}
+          CATEGORY_CODE: ${{ vars.CATEGORY_CODE || '109' }}
+          GENDER_FILTER: ${{ vars.GENDER_FILTER || 'A' }}
+          PREVIEW_ITEMS: ${{ vars.PREVIEW_ITEMS || '3' }}
+        run: |
+          if [ "${{ inputs.test_notify }}" = "true" ]; then
+            python monitor.py --once --test-notify
+          else
+            python monitor.py --once
+          fi

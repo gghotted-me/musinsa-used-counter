@@ -12,6 +12,11 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
   group: musinsa-used-monitor
   cancel-in-progress: false
@@ -53,3 +58,20 @@ jobs:
           else
             python monitor.py --once
           fi
+
+      - name: Upload dashboard artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,12 +1,17 @@
+import json
+import tempfile
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from monitor import (
     KST,
     Config,
     FetchResult,
     MonitorState,
+    append_history,
     evaluate_count,
+    export_dashboard_data,
     format_alert_message,
 )
 
@@ -133,6 +138,34 @@ class EvaluateCountTests(unittest.TestCase):
         self.assertIn("A&amp;B", msg)
         self.assertIn("&lt;신상&gt; 코트", msg)
         self.assertIn("sortCode=NEW", msg)
+
+    def test_export_dashboard_data_writes_valid_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            history_path = tmp_dir / "history.csv"
+            out_path = tmp_dir / "site" / "data.json"
+            config = Config(increase_threshold=50, dashboard_max_points=10)
+            result = FetchResult(
+                total_count=383700,
+                latest_items=[
+                    {
+                        "brandName": "유니클로",
+                        "goodsName": "패딩",
+                        "price": 30000,
+                        "goodsLinkUrl": "https://www.musinsa.com/products/1",
+                        "thumbnail": "https://example.com/1.jpg",
+                    }
+                ],
+                checked_at=self.t0,
+            )
+            outcome = evaluate_count(MonitorState(), 383700, self.t0, 50, 60, 30)
+            append_history(history_path, self.t0, outcome)
+            export_dashboard_data(history_path, result, outcome, config, out_path)
+
+            exported = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(exported["current_count"], 383700)
+            self.assertEqual(len(exported["history"]), 1)
+            self.assertEqual(exported["latest_items"][0]["brand"], "유니클로")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>무신사 유즈드 상품 수 모니터</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --card: #171a21;
+        --border: #262b36;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --accent: #f3e03b;
+        --up: #34d399;
+        --down: #f87171;
+        --alert: #fb923c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .badge {
+        background: var(--accent);
+        color: #111;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        letter-spacing: 0.03em;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 2px;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .btn:hover {
+        border-color: var(--accent);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #111;
+        border-color: var(--accent);
+      }
+
+      .btn-primary:hover {
+        background: #ffe84d;
+      }
+
+      .grid-kpi {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      @media (max-width: 760px) {
+        .grid-kpi {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      .kpi-value {
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .kpi-sub {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .up {
+        color: var(--up);
+      }
+
+      .down {
+        color: var(--down);
+      }
+
+      .alert-text {
+        color: var(--alert);
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .tabs {
+        display: inline-flex;
+        background: #111318;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 3px;
+        gap: 2px;
+      }
+
+      .tab {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .tab.active {
+        background: var(--accent);
+        color: #111;
+      }
+
+      .chart-card {
+        margin-bottom: 16px;
+      }
+
+      .chart-title {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .chart-wrap {
+        position: relative;
+        height: 300px;
+      }
+
+      .chart-wrap.small {
+        height: 200px;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1.5fr;
+        gap: 16px;
+      }
+
+      @media (max-width: 860px) {
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .item-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px;
+        border-radius: 10px;
+        background: #12151b;
+        border: 1px solid var(--border);
+        text-decoration: none;
+        color: inherit;
+        transition: border-color 0.15s;
+      }
+
+      .item:hover {
+        border-color: var(--accent);
+      }
+
+      .item img {
+        width: 52px;
+        height: 52px;
+        object-fit: cover;
+        border-radius: 8px;
+        background: #222;
+        flex-shrink: 0;
+      }
+
+      .item-brand {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .item-name {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .item-price {
+        font-size: 13px;
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      th,
+      td {
+        padding: 8px 10px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .pill-alert {
+        background: rgba(251, 146, 60, 0.2);
+        color: var(--alert);
+      }
+
+      .pill-normal {
+        background: rgba(156, 163, 175, 0.14);
+        color: var(--muted);
+      }
+
+      .table-scroll {
+        max-height: 320px;
+        overflow-y: auto;
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 32px 12px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <div class="title-wrap">
+            <span class="badge">USED</span>
+            <h1>무신사 유즈드 상품 수 모니터</h1>
+          </div>
+          <div class="meta" id="metaText">데이터를 불러오는 중...</div>
+        </div>
+        <div class="header-actions">
+          <button class="btn" id="refreshBtn" type="button">새로고침</button>
+          <a
+            class="btn btn-primary"
+            id="musinsaLink"
+            href="https://www.musinsa.com/category/109/goods?gf=A&sortCode=NEW"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            신상품순 바로가기 ↗
+          </a>
+        </div>
+      </header>
+
+      <section class="grid-kpi">
+        <div class="card">
+          <div class="kpi-label">현재 상품 수</div>
+          <div class="kpi-value" id="kpiCurrent">-</div>
+          <div class="kpi-sub" id="kpiFilter">전체 유즈드</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">직전 대비 변동</div>
+          <div class="kpi-value" id="kpiDelta">-</div>
+          <div class="kpi-sub" id="kpiWindowDelta">누적 변동: -</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">선택 기간 최대 급증</div>
+          <div class="kpi-value" id="kpiMaxJump">-</div>
+          <div class="kpi-sub" id="kpiMaxJumpAt">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">선택 기간 알림 / 순변동</div>
+          <div class="kpi-value" id="kpiAlerts">-</div>
+          <div class="kpi-sub" id="kpiNetChange">-</div>
+        </div>
+      </section>
+
+      <div class="toolbar">
+        <div class="tabs" id="rangeTabs">
+          <button class="tab" data-hours="6">6시간</button>
+          <button class="tab active" data-hours="24">24시간</button>
+          <button class="tab" data-hours="72">3일</button>
+          <button class="tab" data-hours="168">7일</button>
+          <button class="tab" data-hours="0">전체</button>
+        </div>
+        <div class="meta" id="rangeSummary"></div>
+      </div>
+
+      <section class="card chart-card">
+        <div class="chart-title">
+          <span>시간별 총 상품 수 추이</span>
+          <span class="meta">주황색 점 = 급증 알림 발생 시점</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="countChart"></canvas>
+        </div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="chart-title">
+          <span>체크 시점별 증감량 (개)</span>
+          <span class="meta" id="thresholdHint"></span>
+        </div>
+        <div class="chart-wrap small">
+          <canvas id="deltaChart"></canvas>
+        </div>
+      </section>
+
+      <section class="two-col">
+        <div class="card">
+          <div class="chart-title"><span>최신 등록 상품 미리보기</span></div>
+          <div class="item-list" id="latestItems">
+            <div class="empty">표시할 상품이 없습니다.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="chart-title">
+            <span>최근 체크 기록</span>
+            <label class="toggle-label">
+              <input type="checkbox" id="alertOnlyToggle" />
+              알림 발생만 보기
+            </label>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>시각 (KST)</th>
+                  <th>총 개수</th>
+                  <th>변동</th>
+                  <th>상태</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      let rawData = null;
+      let selectedHours = 24;
+      let countChart = null;
+      let deltaChart = null;
+
+      const fmtNum = (n) => Number(n).toLocaleString("ko-KR");
+      const fmtSigned = (n) => (n > 0 ? `+${fmtNum(n)}` : fmtNum(n));
+
+      function formatShortTime(isoStr) {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return isoStr;
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mi = String(d.getMinutes()).padStart(2, "0");
+        return `${mm}/${dd} ${hh}:${mi}`;
+      }
+
+      function filterHistory(history, hours) {
+        if (!history.length || hours === 0) return history;
+        const lastTime = new Date(history[history.length - 1].t).getTime();
+        const cutoff = lastTime - hours * 3600 * 1000;
+        const filtered = history.filter((p) => new Date(p.t).getTime() >= cutoff);
+        return filtered.length ? filtered : history;
+      }
+
+      function renderCharts(points, threshold) {
+        const labels = points.map((p) => formatShortTime(p.t));
+        const counts = points.map((p) => p.count);
+        const deltas = points.map((p) => p.delta);
+
+        const pointRadii = points.map((p) => (p.alert ? 6 : points.length > 80 ? 0 : 2.5));
+        const pointColors = points.map((p) => (p.alert ? "#fb923c" : "#f3e03b"));
+
+        if (countChart) countChart.destroy();
+        countChart = new Chart(document.getElementById("countChart"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "총 상품 수",
+                data: counts,
+                borderColor: "#f3e03b",
+                backgroundColor: "rgba(243, 224, 59, 0.08)",
+                borderWidth: 2,
+                fill: true,
+                tension: 0.2,
+                pointRadius: pointRadii,
+                pointHoverRadius: 6,
+                pointBackgroundColor: pointColors,
+                pointBorderColor: pointColors,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const p = points[ctx.dataIndex];
+                    const base = `총 ${fmtNum(p.count)}개 (변동 ${fmtSigned(p.delta)})`;
+                    return p.alert ? `${base} 🔔 ${p.reason}` : base;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: "#9ca3af", maxTicksLimit: 8 },
+                grid: { color: "rgba(255,255,255,0.04)" },
+              },
+              y: {
+                ticks: {
+                  color: "#9ca3af",
+                  callback: (v) => fmtNum(v),
+                },
+                grid: { color: "rgba(255,255,255,0.06)" },
+              },
+            },
+          },
+        });
+
+        if (deltaChart) deltaChart.destroy();
+        deltaChart = new Chart(document.getElementById("deltaChart"), {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "직전 대비 증감",
+                data: deltas,
+                backgroundColor: points.map((p) => {
+                  if (p.alert || p.delta >= threshold) return "#fb923c";
+                  if (p.delta > 0) return "#34d399";
+                  if (p.delta < 0) return "rgba(248, 113, 113, 0.7)";
+                  return "rgba(156, 163, 175, 0.35)";
+                }),
+                borderRadius: 3,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const p = points[ctx.dataIndex];
+                    return `직전 대비 ${fmtSigned(p.delta)}개 (누적 ${fmtSigned(p.window_delta)}개)`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: "#9ca3af", maxTicksLimit: 8 },
+                grid: { display: false },
+              },
+              y: {
+                ticks: {
+                  color: "#9ca3af",
+                  callback: (v) => fmtSigned(v),
+                },
+                grid: { color: "rgba(255,255,255,0.06)" },
+              },
+            },
+          },
+        });
+      }
+
+      function renderTable(points) {
+        const alertOnly = document.getElementById("alertOnlyToggle").checked;
+        const rows = [...points]
+          .reverse()
+          .filter((p) => (!alertOnly ? true : p.alert))
+          .slice(0, 50);
+
+        const tbody = document.getElementById("historyBody");
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">해당 조건의 기록이 없습니다.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows
+          .map((p) => {
+            const cls = p.delta > 0 ? "up" : p.delta < 0 ? "down" : "";
+            const badge = p.alert
+              ? `<span class="pill pill-alert">알림 · ${p.reason}</span>`
+              : `<span class="pill pill-normal">${p.reason || "정상"}</span>`;
+            return `
+              <tr>
+                <td>${formatShortTime(p.t)}</td>
+                <td>${fmtNum(p.count)}개</td>
+                <td class="${cls}">${fmtSigned(p.delta)}</td>
+                <td>${badge}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      function renderLatestItems(items) {
+        const wrap = document.getElementById("latestItems");
+        if (!items || !items.length) {
+          wrap.innerHTML = '<div class="empty">표시할 상품이 없습니다.</div>';
+          return;
+        }
+        wrap.innerHTML = items
+          .map(
+            (it) => `
+              <a class="item" href="${it.url || "#"}" target="_blank" rel="noopener noreferrer">
+                ${it.thumbnail ? `<img src="${it.thumbnail}" alt="" loading="lazy" />` : ""}
+                <div>
+                  <div class="item-brand">${it.brand || ""}</div>
+                  <div class="item-name">${it.name || ""}</div>
+                  <div class="item-price">${it.price != null ? fmtNum(it.price) + "원" : ""}</div>
+                </div>
+              </a>
+            `
+          )
+          .join("");
+      }
+
+      function render() {
+        if (!rawData) return;
+        const history = rawData.history || [];
+        const points = filterHistory(history, selectedHours);
+
+        const genderMap = { A: "전체", M: "남성", F: "여성" };
+        const genderLabel = genderMap[rawData.gender_filter] || rawData.gender_filter || "전체";
+
+        document.getElementById("metaText").textContent =
+          `마지막 업데이트: ${formatShortTime(rawData.updated_at)} KST · 누적 기록 ${fmtNum(history.length)}건`;
+        document.getElementById("musinsaLink").href =
+          `https://www.musinsa.com/category/${rawData.category_code || "109"}/goods?gf=${rawData.gender_filter || "A"}&sortCode=NEW`;
+
+        document.getElementById("kpiCurrent").textContent = `${fmtNum(rawData.current_count)}개`;
+        document.getElementById("kpiFilter").textContent =
+          `유즈드(${genderLabel}) · 기준 +${fmtNum(rawData.threshold)}개`;
+
+        const dEl = document.getElementById("kpiDelta");
+        dEl.textContent = `${fmtSigned(rawData.instant_delta)}개`;
+        dEl.className = `kpi-value ${rawData.instant_delta > 0 ? "up" : rawData.instant_delta < 0 ? "down" : ""}`;
+        document.getElementById("kpiWindowDelta").textContent =
+          `최근 ${rawData.window_minutes}분 누적: ${fmtSigned(rawData.window_delta)}개`;
+
+        let maxJump = { delta: 0, t: null };
+        for (const p of points) {
+          if (p.delta > maxJump.delta) maxJump = p;
+        }
+        const mjEl = document.getElementById("kpiMaxJump");
+        mjEl.textContent = maxJump.delta > 0 ? `+${fmtNum(maxJump.delta)}개` : "0개";
+        mjEl.className = `kpi-value ${maxJump.delta >= rawData.threshold ? "alert-text" : maxJump.delta > 0 ? "up" : ""}`;
+        document.getElementById("kpiMaxJumpAt").textContent = maxJump.t
+          ? `발생 시각: ${formatShortTime(maxJump.t)}`
+          : "증가 기록 없음";
+
+        const alertCount = points.filter((p) => p.alert).length;
+        const netChange =
+          points.length >= 2 ? points[points.length - 1].count - points[0].count : 0;
+        document.getElementById("kpiAlerts").textContent = `${alertCount}회`;
+        document.getElementById("kpiNetChange").textContent = `기간 순변동: ${fmtSigned(netChange)}개`;
+
+        document.getElementById("rangeSummary").textContent = `표시 데이터: ${fmtNum(points.length)}개 시점`;
+        document.getElementById("thresholdHint").textContent = `알림 임계값: +${fmtNum(rawData.threshold)}개`;
+
+        renderCharts(points, rawData.threshold || 50);
+        renderTable(points);
+        renderLatestItems(rawData.latest_items);
+      }
+
+      async function loadData() {
+        try {
+          const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          rawData = await res.json();
+          render();
+        } catch (err) {
+          document.getElementById("metaText").textContent =
+            `데이터를 아직 불러올 수 없습니다 (${err.message}). Actions가 1회 이상 실행되면 표시됩니다.`;
+        }
+      }
+
+      document.getElementById("rangeTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".tab");
+        if (!btn) return;
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        selectedHours = Number(btn.dataset.hours);
+        render();
+      });
+
+      document.getElementById("alertOnlyToggle").addEventListener("change", () => render());
+      document.getElementById("refreshBtn").addEventListener("click", () => loadData());
+
+      loadData();
+    </script>
+  </body>
+</html>

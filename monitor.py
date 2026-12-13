@@ -45,6 +45,8 @@ class Config:
     check_interval_minutes: int = 10
     preview_items: int = 3
     data_dir: Path = Path("data")
+    site_dir: Path = Path("site")
+    dashboard_max_points: int = 2000
 
 
 @dataclass
@@ -122,6 +124,8 @@ def load_config(args: argparse.Namespace) -> Config:
         ),
         preview_items=_env_int("PREVIEW_ITEMS", 3),
         data_dir=Path(os.environ.get("DATA_DIR", "data")),
+        site_dir=Path(os.environ.get("SITE_DIR", "site")),
+        dashboard_max_points=_env_int("DASHBOARD_MAX_POINTS", 2000),
     )
 
 
@@ -442,6 +446,68 @@ def write_github_summary(result: FetchResult, outcome: CheckOutcome, alert_statu
         f.write(content)
 
 
+def export_dashboard_data(
+    history_path: Path,
+    result: FetchResult,
+    outcome: CheckOutcome,
+    config: Config,
+    out_path: Path,
+) -> None:
+    """웹 대시보드(GitHub Pages)용 JSON 데이터 파일을 생성합니다."""
+    history: list[dict[str, Any]] = []
+    if history_path.is_file():
+        with history_path.open("r", encoding="utf-8", newline="") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                try:
+                    history.append(
+                        {
+                            "t": row["timestamp_kst"],
+                            "count": int(row["total_count"]),
+                            "delta": int(row["instant_delta"]),
+                            "window_delta": int(row["window_delta"]),
+                            "alert": row.get("alert_sent", "").lower() == "true",
+                            "reason": row.get("reason", ""),
+                        }
+                    )
+                except (KeyError, ValueError):
+                    continue
+
+    if config.dashboard_max_points > 0 and len(history) > config.dashboard_max_points:
+        history = history[-config.dashboard_max_points :]
+
+    latest_items = [
+        {
+            "brand": str(item.get("brandName") or ""),
+            "name": str(item.get("goodsName") or ""),
+            "price": int(item["price"]) if isinstance(item.get("price"), (int, float)) else None,
+            "url": str(item.get("goodsLinkUrl") or ""),
+            "thumbnail": str(item.get("thumbnail") or ""),
+        }
+        for item in result.latest_items
+    ]
+
+    payload = {
+        "updated_at": result.checked_at.isoformat(timespec="seconds"),
+        "current_count": outcome.current_count,
+        "instant_delta": outcome.instant_delta,
+        "window_delta": outcome.window_delta,
+        "threshold": config.increase_threshold,
+        "window_minutes": config.window_minutes,
+        "cooldown_minutes": config.cooldown_minutes,
+        "category_code": config.category_code,
+        "gender_filter": config.gender_filter,
+        "latest_items": latest_items,
+        "history": history,
+    }
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
 def run_once(config: Config, dry_run: bool = False, test_notify: bool = False) -> CheckOutcome:
     state_path = config.data_dir / "state.json"
     history_path = config.data_dir / "history.csv"
@@ -493,6 +559,13 @@ def run_once(config: Config, dry_run: bool = False, test_notify: bool = False) -
     if not dry_run:
         save_state(state_path, outcome.new_state)
         append_history(history_path, result.checked_at, outcome)
+        export_dashboard_data(
+            history_path=history_path,
+            result=result,
+            outcome=outcome,
+            config=config,
+            out_path=config.site_dir / "data.json",
+        )
 
     write_github_summary(result, outcome, alert_status)
     return outcome

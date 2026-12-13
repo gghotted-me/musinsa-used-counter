@@ -80,7 +80,17 @@ PC를 꺼두어도 GitHub 서버가 10분마다 자동 모니터링합니다.
 
 ---
 
-## 4. 주요 설정 항목
+## 4. 웹 대시보드(GitHub Pages) 무료 활성화
+
+시간별 총 상품 수 추이 그래프와 증감 내역을 웹에서 바로 볼 수 있습니다.
+
+1. 저장소가 Private이라면 **Settings → General → Danger Zone → Change repository visibility → Public**으로 전환합니다. (텔레그램 토큰은 Secrets에만 저장되어 있어 안전합니다.)
+2. **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
+3. 다음 워크플로우가 실행되면 `https://<깃허브아이디>.github.io/<저장소이름>/` 주소에서 10분마다 자동 갱신되는 대시보드를 확인할 수 있습니다.
+
+---
+
+## 5. 주요 설정 항목
 
 | 환경변수 | 기본값 | 설명 |
 | --- | --- | --- |
@@ -96,7 +106,7 @@ PC를 꺼두어도 GitHub 서버가 10분마다 자동 모니터링합니다.
 
 ---
 
-## 5. 테스트 실행
+## 6. 테스트 실행
 
 ```powershell
 python -m unittest discover -s tests -v

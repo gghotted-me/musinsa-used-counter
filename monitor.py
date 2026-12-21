@@ -340,19 +340,30 @@ def diff_brand_items(
 ) -> tuple[list[dict[str, Any]], BrandSeenState, bool]:
     """스캔된 관심 브랜드 상품 목록과 기존 seen 집합을 비교해 새 상품만 추출합니다.
 
-    goodsNo 차집합 비교를 사용하므로, 최신순 중간에 뒤늦게 끼어든 상품도 빠짐없이 잡아냅니다.
+    - goodsNo 차집합 비교를 사용하므로, 최신순 중간에 뒤늦게 끼어든 상품도 빠짐없이 잡아냅니다.
+    - 같은 그룹의 최신순 목록에서 이미 본 상품보다 아래에 등장한 새 상품은 `inserted=True`(중간 끼어듦)로 표시합니다.
     """
+    seen_set = set(brand_state.seen_goods_nos)
+    initialized_now = not brand_state.initialized
+
     deduped: dict[int, dict[str, Any]] = {}
+    passed_seen_by_group: dict[str, bool] = {}
+
     for item in scanned_items:
         gno = int(item["goodsNo"])
+        grp = str(item.get("group") or "기타")
+        if gno in seen_set:
+            passed_seen_by_group[grp] = True
+            if gno not in deduped:
+                deduped[gno] = item
+            continue
+
         if gno not in deduped:
-            deduped[gno] = item
+            tagged = dict(item)
+            tagged["inserted"] = (not initialized_now) and passed_seen_by_group.get(grp, False)
+            deduped[gno] = tagged
 
-    seen_set = set(brand_state.seen_goods_nos)
-    initialized_now = False
-
-    if not brand_state.initialized:
-        initialized_now = True
+    if initialized_now:
         new_items: list[dict[str, Any]] = []
     else:
         new_items = [item for gno, item in deduped.items() if gno not in seen_set]
@@ -385,14 +396,22 @@ def scan_brands(
     brand_state: BrandSeenState,
     now: datetime,
 ) -> tuple[BrandScanResult, BrandSeenState]:
-    """관심 브랜드들을 청크 단위로 묶어 최근 N일치 구간을 빠짐없이 스캔합니다."""
+    """관심 브랜드들을 그룹 단위로 나눠 최근 N일치 구간을 빠짐없이 스캔합니다."""
     now_iso = now.isoformat(timespec="seconds")
     cutoff_date = (now - timedelta(days=max(1, config.brand_scan_lookback_days))).strftime("%Y%m%d")
     brand_map = {b.code: b for b in brands}
     referer = f"https://www.musinsa.com/category/{config.category_code}/goods?gf={config.gender_filter}"
 
+    # 대형 브랜드 그룹(유니클로, 무신사 등)이 소규모 그룹을 밀어내지 않도록 그룹별로 분리 후 청킹
+    by_group: dict[str, list[BrandEntry]] = defaultdict(list)
+    for b in brands:
+        by_group[b.group_id].append(b)
+
     chunk_size = max(1, config.brand_chunk_size)
-    chunks = [brands[i : i + chunk_size] for i in range(0, len(brands), chunk_size)]
+    chunks: list[list[BrandEntry]] = []
+    for grp_brands in by_group.values():
+        for i in range(0, len(grp_brands), chunk_size):
+            chunks.append(grp_brands[i : i + chunk_size])
 
     scanned_items: list[dict[str, Any]] = []
     pages_fetched = 0
@@ -424,6 +443,8 @@ def scan_brands(
 
             page_dates: list[str] = []
             for raw_item in items:
+                if raw_item.get("isSoldOut"):
+                    continue
                 norm = normalize_brand_item(raw_item, brand_map, now_iso)
                 scanned_items.append(norm)
                 if norm["imageDate"]:
@@ -705,9 +726,11 @@ def format_brand_drops_message(
     for item in new_items:
         grouped[str(item.get("group") or "기타")].append(item)
 
+    inserted_count = sum(1 for it in new_items if it.get("inserted"))
     group_summary = ", ".join(f"{html.escape(g)}({len(items)})" for g, items in grouped.items())
+    title_extra = f" (⚡끼어듦 {inserted_count}개 포함)" if inserted_count else ""
     lines = [
-        f"<b>🏷️ 관심 브랜드 신상 {len(new_items):,}개 입고!</b>",
+        f"<b>🏷️ 관심 브랜드 신상 {len(new_items):,}개 입고!{title_extra}</b>",
         f"• 그룹별: {group_summary}",
         f"• 확인 시각: {checked_str}",
         "",
@@ -728,7 +751,8 @@ def format_brand_drops_message(
             price_str = f"{int(price):,}원" if isinstance(price, (int, float)) else ""
             meta = " · ".join(part for part in [grade, price_str] if part)
             item_url = html.escape(str(item.get("url") or ""))
-            lines.append(f'• <a href="{item_url}">[{brand}] {name}</a> ({meta})')
+            prefix = "⚡ " if item.get("inserted") else ""
+            lines.append(f'• {prefix}<a href="{item_url}">[{brand}] {name}</a> ({meta})')
             shown += 1
 
     remaining = len(new_items) - shown

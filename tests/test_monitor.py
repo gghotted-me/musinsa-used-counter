@@ -210,17 +210,21 @@ class EvaluateCountTests(unittest.TestCase):
         self.assertEqual(new1, [])
         self.assertTrue(state1.initialized)
 
-        # 다음 실행: 기존 두 상품 사이에 8040000이 뒤늦게 끼어든 경우에도 감지되어야 함
+        # 다음 실행: 맨 위 신규(8060000)는 일반 신상(inserted=False),
+        # 기존 두 상품 사이에 끼어든 8040000은 중간 끼어듦(inserted=True)으로 태깅되어야 함
         second_scan = [
+            {"goodsNo": 8060000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "신상", "foundAt": t2},
             {"goodsNo": 8050000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "자켓", "foundAt": t2},
-            {"goodsNo": 8040000, "group": "도메스틱", "brandName": "블랭크룸", "name": "코트", "foundAt": t2},
+            {"goodsNo": 8040000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "끼어듦", "foundAt": t2},
             {"goodsNo": 8030000, "group": "아메카지", "brandName": "유니폼브릿지", "name": "셔츠", "foundAt": t2},
         ]
         new2, state2, init2 = diff_brand_items(second_scan, state1, t2)
         self.assertFalse(init2)
-        self.assertEqual([x["goodsNo"] for x in new2], [8040000])
-        self.assertEqual(len(state2.recent_drops), 1)
-        self.assertEqual(state2.recent_drops[0]["group"], "도메스틱")
+        by_no = {x["goodsNo"]: x for x in new2}
+        self.assertEqual(set(by_no.keys()), {8060000, 8040000})
+        self.assertFalse(by_no[8060000]["inserted"])
+        self.assertTrue(by_no[8040000]["inserted"])
+        self.assertEqual(len(state2.recent_drops), 2)
 
     def test_format_brand_drops_message_groups_and_links_dashboard(self) -> None:
         config = Config(dashboard_url="https://gghotted-me.github.io/musinsa-used-counter/")

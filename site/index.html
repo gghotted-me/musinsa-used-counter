@@ -516,6 +516,18 @@
         border: 1px solid rgba(255, 255, 255, 0.12);
       }
 
+      .inserted-tag {
+        position: absolute;
+        bottom: 8px;
+        left: 8px;
+        background: rgba(168, 85, 247, 0.92);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
       .drop-body {
         padding: 10px 12px 12px;
         display: flex;
@@ -717,6 +729,10 @@
               <option value="남성">남성</option>
               <option value="여성">여성</option>
             </select>
+            <label class="toggle-label" style="padding: 0 6px;">
+              <input type="checkbox" id="insertedOnlyToggle" />
+              ⚡ 중간 끼어듦만 보기
+            </label>
           </div>
         </div>
 
@@ -954,9 +970,10 @@
           statusEl.textContent = "brands.json이 아직 설정되지 않았습니다.";
         } else {
           const lastScan = bm.last_scan_at ? `${formatShortTime(bm.last_scan_at)} KST` : "아직 스캔 전";
+          const insertedCnt = drops.filter((d) => d.inserted).length;
           statusEl.textContent =
             `모니터링 브랜드: ${fmtNum(bm.total_brands || 0)}개 (${(bm.groups || []).length}개 그룹) · ` +
-            `최근 ${bm.lookback_days || 14}일 구간 스캔 · 마지막 스캔: ${lastScan}`;
+            `최근 ${bm.lookback_days || 14}일 구간 스캔 · ⚡끼어듦 ${insertedCnt}개 · 마지막 스캔: ${lastScan}`;
         }
 
         // 그룹별 발견 개수 집계
@@ -984,11 +1001,13 @@
         const query = document.getElementById("brandSearchInput").value.trim().toLowerCase();
         const gradeVal = document.getElementById("gradeFilter").value;
         const genderVal = document.getElementById("genderFilter").value;
+        const insertedOnly = document.getElementById("insertedOnlyToggle").checked;
 
         const filtered = drops.filter((d) => {
           if (selectedGroup !== "ALL" && (d.group || "기타") !== selectedGroup) return false;
           if (gradeVal && d.grade !== gradeVal) return false;
           if (genderVal && d.gender !== genderVal) return false;
+          if (insertedOnly && !d.inserted) return false;
           if (query) {
             const hay = `${d.brandName || ""} ${d.brand || ""} ${d.name || ""} ${d.group || ""}`.toLowerCase();
             if (!hay.includes(query)) return false;
@@ -1021,6 +1040,7 @@
                   ${d.thumbnail ? `<img src="${escapeHtml(d.thumbnail)}" alt="" loading="lazy" />` : ""}
                   ${d.grade ? `<span class="grade-tag">${escapeHtml(d.grade)}</span>` : ""}
                   <span class="group-tag">${escapeHtml(d.group || "기타")}</span>
+                  ${d.inserted ? `<span class="inserted-tag">⚡ 끼어듦</span>` : ""}
                 </div>
                 <div class="drop-body">
                   <div class="drop-brand">${escapeHtml(d.brandName || d.brand || "")}</div>
@@ -1148,6 +1168,7 @@
       document.getElementById("brandSearchInput").addEventListener("input", () => renderBrandDrops());
       document.getElementById("gradeFilter").addEventListener("change", () => renderBrandDrops());
       document.getElementById("genderFilter").addEventListener("change", () => renderBrandDrops());
+      document.getElementById("insertedOnlyToggle").addEventListener("change", () => renderBrandDrops());
       document.getElementById("alertOnlyToggle").addEventListener("change", () => render());
       document.getElementById("refreshBtn").addEventListener("click", () => loadData());
 

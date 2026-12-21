@@ -528,6 +528,19 @@
         border-radius: 5px;
       }
 
+      .coming-tag {
+        position: absolute;
+        bottom: 8px;
+        right: 8px;
+        background: rgba(17, 24, 39, 0.92);
+        color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
       .drop-body {
         padding: 10px 12px 12px;
         display: flex;
@@ -728,6 +741,11 @@
               <option value="">전체 성별</option>
               <option value="남성">남성</option>
               <option value="여성">여성</option>
+            </select>
+            <select class="select" id="saleStatusFilter">
+              <option value="all">판매상태 전체</option>
+              <option value="onsale">판매중만</option>
+              <option value="coming">🕒 판매예정만</option>
             </select>
             <label class="toggle-label" style="padding: 0 6px;">
               <input type="checkbox" id="insertedOnlyToggle" />
@@ -975,9 +993,10 @@
         } else {
           const lastScan = bm.last_scan_at ? `${formatShortTime(bm.last_scan_at)} KST` : "아직 스캔 전";
           const insertedCnt = drops.filter((d) => d.inserted).length;
+          const comingCnt = drops.filter((d) => d.comingSoon).length;
           statusEl.textContent =
             `모니터링 브랜드: ${fmtNum(bm.total_brands || 0)}개 (${(bm.groups || []).length}개 그룹) · ` +
-            `최근 ${bm.lookback_days || 14}일 구간 스캔 · ⚡끼어듦 ${insertedCnt}개 · 마지막 스캔: ${lastScan}`;
+            `최근 ${bm.lookback_days || 14}일 구간 스캔 · 🕒판매예정 ${comingCnt}개 · ⚡끼어듦 ${insertedCnt}개 · 마지막 스캔: ${lastScan}`;
         }
 
         // 그룹별 발견 개수 집계
@@ -1005,12 +1024,15 @@
         const query = document.getElementById("brandSearchInput").value.trim().toLowerCase();
         const gradeVal = document.getElementById("gradeFilter").value;
         const genderVal = document.getElementById("genderFilter").value;
+        const saleStatus = document.getElementById("saleStatusFilter").value;
         const insertedOnly = document.getElementById("insertedOnlyToggle").checked;
 
         const filtered = drops.filter((d) => {
           if (selectedGroup !== "ALL" && (d.group || "기타") !== selectedGroup) return false;
           if (gradeVal && d.grade !== gradeVal) return false;
           if (genderVal && d.gender !== genderVal) return false;
+          if (saleStatus === "onsale" && d.comingSoon) return false;
+          if (saleStatus === "coming" && !d.comingSoon) return false;
           if (insertedOnly && !d.inserted) return false;
           if (query) {
             const hay = `${d.brandName || ""} ${d.brand || ""} ${d.name || ""} ${d.group || ""}`.toLowerCase();
@@ -1048,6 +1070,7 @@
                   ${d.grade ? `<span class="grade-tag">${escapeHtml(d.grade)}</span>` : ""}
                   <span class="group-tag">${escapeHtml(d.group || "기타")}</span>
                   ${d.inserted ? `<span class="inserted-tag">⚡ 끼어듦</span>` : ""}
+                  ${d.comingSoon ? `<span class="coming-tag">🕒 판매예정</span>` : ""}
                 </div>
                 <div class="drop-body">
                   <div class="drop-brand">${escapeHtml(d.brandName || d.brand || "")}</div>
@@ -1190,6 +1213,10 @@
         renderBrandDrops();
       });
       document.getElementById("genderFilter").addEventListener("change", () => {
+        brandVisibleLimit = 120;
+        renderBrandDrops();
+      });
+      document.getElementById("saleStatusFilter").addEventListener("change", () => {
         brandVisibleLimit = 120;
         renderBrandDrops();
       });

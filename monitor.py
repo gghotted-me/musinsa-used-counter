@@ -337,11 +337,13 @@ def diff_brand_items(
     now_iso: str,
     max_seen: int = 50000,
     max_recent_drops: int = 2000,
+    coming_soon_ids: set[int] | None = None,
 ) -> tuple[list[dict[str, Any]], BrandSeenState, bool]:
     """스캔된 관심 브랜드 상품 목록과 기존 seen 집합을 비교해 새 상품만 추출합니다.
 
     - goodsNo 차집합 비교를 사용하므로, 최신순 중간에 뒤늦게 끼어든 상품도 빠짐없이 잡아냅니다.
     - 같은 그룹의 최신순 목록에서 이미 본 상품보다 아래에 등장한 새 상품은 `inserted=True`(중간 끼어듦)로 표시합니다.
+    - `coming_soon_ids`가 주어지면 신규 및 기존 recent_drops의 `comingSoon` 상태를 최신으로 반영합니다.
     """
     seen_set = set(brand_state.seen_goods_nos)
     initialized_now = not brand_state.initialized
@@ -361,6 +363,8 @@ def diff_brand_items(
         if gno not in deduped:
             tagged = dict(item)
             tagged["inserted"] = (not initialized_now) and passed_seen_by_group.get(grp, False)
+            if coming_soon_ids is not None:
+                tagged["comingSoon"] = gno in coming_soon_ids
             deduped[gno] = tagged
 
     if initialized_now:
@@ -371,7 +375,16 @@ def diff_brand_items(
 
     merged_seen = sorted(seen_set | set(deduped.keys()), reverse=True)[:max_seen]
 
-    existing_by_no = {int(d["goodsNo"]): d for d in brand_state.recent_drops if "goodsNo" in d}
+    existing_by_no: dict[int, dict[str, Any]] = {}
+    for d in brand_state.recent_drops:
+        if "goodsNo" not in d:
+            continue
+        gno = int(d["goodsNo"])
+        copied = dict(d)
+        if coming_soon_ids is not None:
+            copied["comingSoon"] = gno in coming_soon_ids
+        existing_by_no[gno] = copied
+
     for item in reversed(new_items):
         existing_by_no[int(item["goodsNo"])] = item
     # 새로 발견된 상품을 맨 위로 유지 (foundAt 내림차순, 같으면 goodsNo 내림차순)
@@ -388,6 +401,57 @@ def diff_brand_items(
         recent_drops=merged_drops,
     )
     return new_items, new_state, initialized_now
+
+
+def fetch_coming_soon_ids(
+    config: Config,
+    chunks: list[list[BrandEntry]],
+    referer: str,
+) -> tuple[set[int], int]:
+    """관심 브랜드 청크에서 현재 판매예정(isComingSoon=true)인 상품 번호 집합을 조회합니다."""
+    coming_ids: set[int] = set()
+    pages_fetched = 0
+
+    for chunk in chunks:
+        codes_param = ",".join(b.code for b in chunk)
+        params = urllib.parse.urlencode(
+            {
+                "gf": config.gender_filter,
+                "category": config.category_code,
+                "caller": "CATEGORY",
+                "sortCode": "NEW",
+                "isComingSoon": "true",
+                "size": "100",
+                "brand": codes_param,
+                "page": "1",
+            }
+        )
+        page_url = f"{API_URL}?{params}"
+
+        for page in range(1, max(1, config.brand_scan_max_pages) + 1):
+            payload = _http_get_json(page_url, referer=referer)
+            pages_fetched += 1
+            data = payload.get("data") or {}
+            items = data.get("list") or []
+            pagination = data.get("pagination") or {}
+
+            if not items:
+                break
+
+            for raw_item in items:
+                if "goodsNo" in raw_item:
+                    coming_ids.add(int(raw_item["goodsNo"]))
+
+            has_next = bool(pagination.get("hasNext"))
+            next_base = pagination.get("nextPageUrl")
+            if not has_next or not next_base or page >= config.brand_scan_max_pages:
+                break
+
+            sep = "&" if "?" in next_base else "?"
+            page_url = f"{next_base}{sep}page={page + 1}"
+            time.sleep(0.2)
+
+    return coming_ids, pages_fetched
 
 
 def scan_brands(
@@ -463,11 +527,15 @@ def scan_brands(
             page_url = f"{next_base}{sep}page={page + 1}"
             time.sleep(0.25)
 
+    coming_soon_ids, coming_pages = fetch_coming_soon_ids(config, chunks, referer)
+    pages_fetched += coming_pages
+
     new_items, new_brand_state, initialized_now = diff_brand_items(
         scanned_items=scanned_items,
         brand_state=brand_state,
         now_iso=now_iso,
         max_recent_drops=config.brand_dashboard_max_drops,
+        coming_soon_ids=coming_soon_ids,
     )
     return (
         BrandScanResult(
@@ -727,8 +795,14 @@ def format_brand_drops_message(
         grouped[str(item.get("group") or "기타")].append(item)
 
     inserted_count = sum(1 for it in new_items if it.get("inserted"))
+    coming_count = sum(1 for it in new_items if it.get("comingSoon"))
     group_summary = ", ".join(f"{html.escape(g)}({len(items)})" for g, items in grouped.items())
-    title_extra = f" (⚡끼어듦 {inserted_count}개 포함)" if inserted_count else ""
+    extras = []
+    if coming_count:
+        extras.append(f"🕒판매예정 {coming_count}개")
+    if inserted_count:
+        extras.append(f"⚡끼어듦 {inserted_count}개")
+    title_extra = f" ({', '.join(extras)})" if extras else ""
     lines = [
         f"<b>🏷️ 관심 브랜드 신상 {len(new_items):,}개 입고!{title_extra}</b>",
         f"• 그룹별: {group_summary}",
@@ -751,7 +825,12 @@ def format_brand_drops_message(
             price_str = f"{int(price):,}원" if isinstance(price, (int, float)) else ""
             meta = " · ".join(part for part in [grade, price_str] if part)
             item_url = html.escape(str(item.get("url") or ""))
-            prefix = "⚡ " if item.get("inserted") else ""
+            tags = ""
+            if item.get("comingSoon"):
+                tags += "🕒"
+            if item.get("inserted"):
+                tags += "⚡"
+            prefix = f"{tags} " if tags else ""
             lines.append(f'• {prefix}<a href="{item_url}">[{brand}] {name}</a> ({meta})')
             shown += 1
 

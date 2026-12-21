@@ -218,13 +218,22 @@ class EvaluateCountTests(unittest.TestCase):
             {"goodsNo": 8040000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "끼어듦", "foundAt": t2},
             {"goodsNo": 8030000, "group": "아메카지", "brandName": "유니폼브릿지", "name": "셔츠", "foundAt": t2},
         ]
-        new2, state2, init2 = diff_brand_items(second_scan, state1, t2)
+        new2, state2, init2 = diff_brand_items(
+            second_scan, state1, t2, coming_soon_ids={8060000}
+        )
         self.assertFalse(init2)
         by_no = {x["goodsNo"]: x for x in new2}
         self.assertEqual(set(by_no.keys()), {8060000, 8040000})
         self.assertFalse(by_no[8060000]["inserted"])
+        self.assertTrue(by_no[8060000]["comingSoon"])
         self.assertTrue(by_no[8040000]["inserted"])
+        self.assertFalse(by_no[8040000]["comingSoon"])
         self.assertEqual(len(state2.recent_drops), 2)
+
+        # 다음 스캔에서 8060000이 실제 판매 개시되면 comingSoon=False로 자동 갱신되어야 함
+        _, state3, _ = diff_brand_items(second_scan, state2, t2, coming_soon_ids=set())
+        drop_806 = next(d for d in state3.recent_drops if d["goodsNo"] == 8060000)
+        self.assertFalse(drop_806["comingSoon"])
 
     def test_format_brand_drops_message_groups_and_links_dashboard(self) -> None:
         config = Config(dashboard_url="https://gghotted-me.github.io/musinsa-used-counter/")

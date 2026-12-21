@@ -741,6 +741,9 @@
             아직 감지된 관심 브랜드 신상이 없습니다. 전체 상품 급증이 발생하면 자동으로 스캔되어 여기에 표시됩니다.
           </div>
         </div>
+        <div id="loadMoreWrap" style="text-align: center; margin-top: 16px; display: none;">
+          <button class="btn" id="loadMoreBtn" type="button">더 보기</button>
+        </div>
       </div>
     </div>
 
@@ -748,6 +751,7 @@
       let rawData = null;
       let selectedHours = 24;
       let selectedGroup = "ALL";
+      let brandVisibleLimit = 120;
       let countChart = null;
       let deltaChart = null;
 
@@ -1016,7 +1020,9 @@
         });
 
         const grid = document.getElementById("brandDropsGrid");
+        const loadMoreWrap = document.getElementById("loadMoreWrap");
         if (!filtered.length) {
+          loadMoreWrap.style.display = "none";
           grid.innerHTML = `
             <div class="card empty" style="grid-column: 1 / -1;">
               ${
@@ -1029,7 +1035,8 @@
           return;
         }
 
-        grid.innerHTML = filtered
+        const visible = filtered.slice(0, brandVisibleLimit);
+        grid.innerHTML = visible
           .map((d) => {
             const priceStr = d.price != null ? `${fmtNum(d.price)}원` : "";
             const saleHtml = d.saleRate ? `<span class="drop-sale">${d.saleRate}%</span>` : "";
@@ -1058,6 +1065,14 @@
             `;
           })
           .join("");
+
+        const remaining = filtered.length - visible.length;
+        if (remaining > 0) {
+          loadMoreWrap.style.display = "block";
+          document.getElementById("loadMoreBtn").textContent = `더 보기 (+${fmtNum(remaining)}개 남음)`;
+        } else {
+          loadMoreWrap.style.display = "none";
+        }
       }
 
       function render() {
@@ -1162,13 +1177,30 @@
         const btn = e.target.closest(".group-pill");
         if (!btn) return;
         selectedGroup = btn.dataset.group;
+        brandVisibleLimit = 120;
         renderBrandDrops();
       });
 
-      document.getElementById("brandSearchInput").addEventListener("input", () => renderBrandDrops());
-      document.getElementById("gradeFilter").addEventListener("change", () => renderBrandDrops());
-      document.getElementById("genderFilter").addEventListener("change", () => renderBrandDrops());
-      document.getElementById("insertedOnlyToggle").addEventListener("change", () => renderBrandDrops());
+      document.getElementById("brandSearchInput").addEventListener("input", () => {
+        brandVisibleLimit = 120;
+        renderBrandDrops();
+      });
+      document.getElementById("gradeFilter").addEventListener("change", () => {
+        brandVisibleLimit = 120;
+        renderBrandDrops();
+      });
+      document.getElementById("genderFilter").addEventListener("change", () => {
+        brandVisibleLimit = 120;
+        renderBrandDrops();
+      });
+      document.getElementById("insertedOnlyToggle").addEventListener("change", () => {
+        brandVisibleLimit = 120;
+        renderBrandDrops();
+      });
+      document.getElementById("loadMoreBtn").addEventListener("click", () => {
+        brandVisibleLimit += 120;
+        renderBrandDrops();
+      });
       document.getElementById("alertOnlyToggle").addEventListener("change", () => render());
       document.getElementById("refreshBtn").addEventListener("click", () => loadData());
 

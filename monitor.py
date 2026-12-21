@@ -55,7 +55,7 @@ class Config:
     brand_scan_lookback_days: int = 14
     brand_scan_max_pages: int = 10
     brand_chunk_size: int = 20
-    brand_dashboard_max_drops: int = 300
+    brand_dashboard_max_drops: int = 2000
     dashboard_url: str = ""
 
 
@@ -183,7 +183,7 @@ def load_config(args: argparse.Namespace) -> Config:
         brand_scan_lookback_days=_env_int("BRAND_SCAN_LOOKBACK_DAYS", 14),
         brand_scan_max_pages=_env_int("BRAND_SCAN_MAX_PAGES", 10),
         brand_chunk_size=_env_int("BRAND_CHUNK_SIZE", 20),
-        brand_dashboard_max_drops=_env_int("BRAND_DASHBOARD_MAX_DROPS", 300),
+        brand_dashboard_max_drops=_env_int("BRAND_DASHBOARD_MAX_DROPS", 2000),
         dashboard_url=_default_dashboard_url(),
     )
 
@@ -336,7 +336,7 @@ def diff_brand_items(
     brand_state: BrandSeenState,
     now_iso: str,
     max_seen: int = 50000,
-    max_recent_drops: int = 300,
+    max_recent_drops: int = 2000,
 ) -> tuple[list[dict[str, Any]], BrandSeenState, bool]:
     """스캔된 관심 브랜드 상품 목록과 기존 seen 집합을 비교해 새 상품만 추출합니다.
 

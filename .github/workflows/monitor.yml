@@ -9,6 +9,11 @@ on:
         required: false
         type: boolean
         default: false
+      scan_brands:
+        description: "관심 브랜드 신상 스캔 강제 실행 여부"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -48,12 +53,18 @@ jobs:
           CATEGORY_CODE: ${{ vars.CATEGORY_CODE || '109' }}
           GENDER_FILTER: ${{ vars.GENDER_FILTER || 'A' }}
           PREVIEW_ITEMS: ${{ vars.PREVIEW_ITEMS || '3' }}
+          BRAND_MONITOR_ALL_GROUPS: ${{ vars.BRAND_MONITOR_ALL_GROUPS || 'true' }}
+          BRAND_SCAN_LOOKBACK_DAYS: ${{ vars.BRAND_SCAN_LOOKBACK_DAYS || '14' }}
+          BRAND_SCAN_MAX_PAGES: ${{ vars.BRAND_SCAN_MAX_PAGES || '10' }}
         run: |
+          args="--once"
           if [ "${{ inputs.test_notify }}" = "true" ]; then
-            python monitor.py --once --test-notify
-          else
-            python monitor.py --once
+            args="$args --test-notify"
           fi
+          if [ "${{ inputs.scan_brands }}" = "true" ]; then
+            args="$args --scan-brands"
+          fi
+          python monitor.py $args
 
       - name: Publish data.json to data branch (single orphan commit)
         env:

@@ -42,7 +42,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-bottom: 20px;
+        margin-bottom: 16px;
       }
 
       .title-wrap {
@@ -107,6 +107,49 @@
 
       .btn-primary:hover {
         background: #ffe84d;
+      }
+
+      .main-nav {
+        display: flex;
+        gap: 8px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 20px;
+      }
+
+      .nav-tab {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .nav-tab.active {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+
+      .nav-count {
+        background: rgba(243, 224, 59, 0.18);
+        color: var(--accent);
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 999px;
+      }
+
+      .view-section {
+        display: none;
+      }
+
+      .view-section.active {
+        display: block;
       }
 
       .grid-kpi {
@@ -332,6 +375,200 @@
         padding: 32px 12px;
         font-size: 14px;
       }
+
+      /* 관심 브랜드 신상 탭 스타일 */
+      .brand-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .group-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .group-pill {
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--muted);
+        padding: 6px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+
+      .group-pill:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+
+      .group-pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #111;
+      }
+
+      .filter-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .input,
+      .select {
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .input {
+        flex: 1;
+        min-width: 180px;
+      }
+
+      .input:focus,
+      .select:focus {
+        border-color: var(--accent);
+      }
+
+      .drops-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      @media (max-width: 960px) {
+        .drops-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 640px) {
+        .drops-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .drop-card {
+        display: flex;
+        flex-direction: column;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.12s, border-color 0.15s;
+      }
+
+      .drop-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent);
+      }
+
+      .drop-thumb-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        background: #12151b;
+        overflow: hidden;
+      }
+
+      .drop-thumb-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .grade-tag {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        background: rgba(243, 224, 59, 0.94);
+        color: #111;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .group-tag {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(15, 17, 21, 0.82);
+        color: #e5e7eb;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 5px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .drop-body {
+        padding: 10px 12px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        flex: 1;
+      }
+
+      .drop-brand {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .drop-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .drop-price-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 6px;
+      }
+
+      .drop-price {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .drop-sale {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--down);
+      }
+
+      .drop-meta {
+        font-size: 11px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        margin-top: 2px;
+      }
     </style>
   </head>
   <body>
@@ -358,103 +595,159 @@
         </div>
       </header>
 
-      <section class="grid-kpi">
-        <div class="card">
-          <div class="kpi-label">현재 상품 수</div>
-          <div class="kpi-value" id="kpiCurrent">-</div>
-          <div class="kpi-sub" id="kpiFilter">전체 유즈드</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">직전 대비 변동</div>
-          <div class="kpi-value" id="kpiDelta">-</div>
-          <div class="kpi-sub" id="kpiWindowDelta">누적 변동: -</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">선택 기간 최대 급증</div>
-          <div class="kpi-value" id="kpiMaxJump">-</div>
-          <div class="kpi-sub" id="kpiMaxJumpAt">-</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">선택 기간 알림 / 순변동</div>
-          <div class="kpi-value" id="kpiAlerts">-</div>
-          <div class="kpi-sub" id="kpiNetChange">-</div>
-        </div>
-      </section>
+      <nav class="main-nav" id="mainNav">
+        <button class="nav-tab active" data-view="overview">📊 전체 추이</button>
+        <button class="nav-tab" data-view="brands">
+          🏷️ 관심 브랜드 신상
+          <span class="nav-count" id="brandDropCount">0</span>
+        </button>
+      </nav>
 
-      <div class="toolbar">
-        <div class="tabs" id="rangeTabs">
-          <button class="tab" data-hours="6">6시간</button>
-          <button class="tab active" data-hours="24">24시간</button>
-          <button class="tab" data-hours="72">3일</button>
-          <button class="tab" data-hours="168">7일</button>
-          <button class="tab" data-hours="0">전체</button>
+      <!-- 전체 추이 탭 -->
+      <div class="view-section active" id="view-overview">
+        <section class="grid-kpi">
+          <div class="card">
+            <div class="kpi-label">현재 상품 수</div>
+            <div class="kpi-value" id="kpiCurrent">-</div>
+            <div class="kpi-sub" id="kpiFilter">전체 유즈드</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">직전 대비 변동</div>
+            <div class="kpi-value" id="kpiDelta">-</div>
+            <div class="kpi-sub" id="kpiWindowDelta">누적 변동: -</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">선택 기간 최대 급증</div>
+            <div class="kpi-value" id="kpiMaxJump">-</div>
+            <div class="kpi-sub" id="kpiMaxJumpAt">-</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">선택 기간 알림 / 순변동</div>
+            <div class="kpi-value" id="kpiAlerts">-</div>
+            <div class="kpi-sub" id="kpiNetChange">-</div>
+          </div>
+        </section>
+
+        <div class="toolbar">
+          <div class="tabs" id="rangeTabs">
+            <button class="tab" data-hours="6">6시간</button>
+            <button class="tab active" data-hours="24">24시간</button>
+            <button class="tab" data-hours="72">3일</button>
+            <button class="tab" data-hours="168">7일</button>
+            <button class="tab" data-hours="0">전체</button>
+          </div>
+          <div class="meta" id="rangeSummary"></div>
         </div>
-        <div class="meta" id="rangeSummary"></div>
+
+        <section class="card chart-card">
+          <div class="chart-title">
+            <span>시간별 총 상품 수 추이</span>
+            <span class="meta">주황색 점 = 급증 알림 발생 시점</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="countChart"></canvas>
+          </div>
+        </section>
+
+        <section class="card chart-card">
+          <div class="chart-title">
+            <span>체크 시점별 증감량 (개)</span>
+            <span class="meta" id="thresholdHint"></span>
+          </div>
+          <div class="chart-wrap small">
+            <canvas id="deltaChart"></canvas>
+          </div>
+        </section>
+
+        <section class="two-col">
+          <div class="card">
+            <div class="chart-title"><span>최신 등록 상품 미리보기</span></div>
+            <div class="item-list" id="latestItems">
+              <div class="empty">표시할 상품이 없습니다.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="chart-title">
+              <span>최근 체크 기록</span>
+              <label class="toggle-label">
+                <input type="checkbox" id="alertOnlyToggle" />
+                알림 발생만 보기
+              </label>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>시각 (KST)</th>
+                    <th>총 개수</th>
+                    <th>변동</th>
+                    <th>상태</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <section class="card chart-card">
-        <div class="chart-title">
-          <span>시간별 총 상품 수 추이</span>
-          <span class="meta">주황색 점 = 급증 알림 발생 시점</span>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="countChart"></canvas>
-        </div>
-      </section>
-
-      <section class="card chart-card">
-        <div class="chart-title">
-          <span>체크 시점별 증감량 (개)</span>
-          <span class="meta" id="thresholdHint"></span>
-        </div>
-        <div class="chart-wrap small">
-          <canvas id="deltaChart"></canvas>
-        </div>
-      </section>
-
-      <section class="two-col">
-        <div class="card">
-          <div class="chart-title"><span>최신 등록 상품 미리보기</span></div>
-          <div class="item-list" id="latestItems">
-            <div class="empty">표시할 상품이 없습니다.</div>
+      <!-- 관심 브랜드 신상 탭 -->
+      <div class="view-section" id="view-brands">
+        <div class="card brand-controls">
+          <div class="meta" id="brandStatusMeta">관심 브랜드 정보를 불러오는 중...</div>
+          <div class="group-pills" id="groupPills"></div>
+          <div class="filter-row">
+            <input
+              type="search"
+              class="input"
+              id="brandSearchInput"
+              placeholder="브랜드명 또는 상품명 검색..."
+            />
+            <select class="select" id="gradeFilter">
+              <option value="">전체 등급</option>
+              <option value="S+등급">S+등급</option>
+              <option value="S등급">S등급</option>
+              <option value="A+등급">A+등급</option>
+              <option value="A등급">A등급</option>
+              <option value="B등급">B등급</option>
+            </select>
+            <select class="select" id="genderFilter">
+              <option value="">전체 성별</option>
+              <option value="남성">남성</option>
+              <option value="여성">여성</option>
+            </select>
           </div>
         </div>
 
-        <div class="card">
-          <div class="chart-title">
-            <span>최근 체크 기록</span>
-            <label class="toggle-label">
-              <input type="checkbox" id="alertOnlyToggle" />
-              알림 발생만 보기
-            </label>
-          </div>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>시각 (KST)</th>
-                  <th>총 개수</th>
-                  <th>변동</th>
-                  <th>상태</th>
-                </tr>
-              </thead>
-              <tbody id="historyBody"></tbody>
-            </table>
+        <div class="drops-grid" id="brandDropsGrid">
+          <div class="card empty" style="grid-column: 1 / -1;">
+            아직 감지된 관심 브랜드 신상이 없습니다. 전체 상품 급증이 발생하면 자동으로 스캔되어 여기에 표시됩니다.
           </div>
         </div>
-      </section>
+      </div>
     </div>
 
     <script>
       let rawData = null;
       let selectedHours = 24;
+      let selectedGroup = "ALL";
       let countChart = null;
       let deltaChart = null;
 
       const fmtNum = (n) => Number(n).toLocaleString("ko-KR");
       const fmtSigned = (n) => (n > 0 ? `+${fmtNum(n)}` : fmtNum(n));
 
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
       function formatShortTime(isoStr) {
+        if (!isoStr) return "-";
         const d = new Date(isoStr);
         if (Number.isNaN(d.getTime())) return isoStr;
         const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -462,6 +755,20 @@
         const hh = String(d.getHours()).padStart(2, "0");
         const mi = String(d.getMinutes()).padStart(2, "0");
         return `${mm}/${dd} ${hh}:${mi}`;
+      }
+
+      function switchView(viewName) {
+        document.querySelectorAll(".nav-tab").forEach((b) => {
+          b.classList.toggle("active", b.dataset.view === viewName);
+        });
+        document.querySelectorAll(".view-section").forEach((s) => {
+          s.classList.toggle("active", s.id === `view-${viewName}`);
+        });
+        if (viewName === "brands") {
+          history.replaceState(null, "", "#brands");
+        } else {
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
       }
 
       function filterHistory(history, hours) {
@@ -601,8 +908,8 @@
           .map((p) => {
             const cls = p.delta > 0 ? "up" : p.delta < 0 ? "down" : "";
             const badge = p.alert
-              ? `<span class="pill pill-alert">알림 · ${p.reason}</span>`
-              : `<span class="pill pill-normal">${p.reason || "정상"}</span>`;
+              ? `<span class="pill pill-alert">알림 · ${escapeHtml(p.reason)}</span>`
+              : `<span class="pill pill-normal">${escapeHtml(p.reason || "정상")}</span>`;
             return `
               <tr>
                 <td>${formatShortTime(p.t)}</td>
@@ -624,16 +931,112 @@
         wrap.innerHTML = items
           .map(
             (it) => `
-              <a class="item" href="${it.url || "#"}" target="_blank" rel="noopener noreferrer">
-                ${it.thumbnail ? `<img src="${it.thumbnail}" alt="" loading="lazy" />` : ""}
+              <a class="item" href="${escapeHtml(it.url || "#")}" target="_blank" rel="noopener noreferrer">
+                ${it.thumbnail ? `<img src="${escapeHtml(it.thumbnail)}" alt="" loading="lazy" />` : ""}
                 <div>
-                  <div class="item-brand">${it.brand || ""}</div>
-                  <div class="item-name">${it.name || ""}</div>
+                  <div class="item-brand">${escapeHtml(it.brand || "")}</div>
+                  <div class="item-name">${escapeHtml(it.name || "")}</div>
                   <div class="item-price">${it.price != null ? fmtNum(it.price) + "원" : ""}</div>
                 </div>
               </a>
             `
           )
+          .join("");
+      }
+
+      function renderBrandDrops() {
+        const bm = (rawData && rawData.brand_monitor) || {};
+        const drops = bm.recent_drops || [];
+        document.getElementById("brandDropCount").textContent = fmtNum(drops.length);
+
+        const statusEl = document.getElementById("brandStatusMeta");
+        if (!bm.enabled) {
+          statusEl.textContent = "brands.json이 아직 설정되지 않았습니다.";
+        } else {
+          const lastScan = bm.last_scan_at ? `${formatShortTime(bm.last_scan_at)} KST` : "아직 스캔 전";
+          statusEl.textContent =
+            `모니터링 브랜드: ${fmtNum(bm.total_brands || 0)}개 (${(bm.groups || []).length}개 그룹) · ` +
+            `최근 ${bm.lookback_days || 14}일 구간 스캔 · 마지막 스캔: ${lastScan}`;
+        }
+
+        // 그룹별 발견 개수 집계
+        const countByGroup = {};
+        for (const d of drops) {
+          const g = d.group || "기타";
+          countByGroup[g] = (countByGroup[g] || 0) + 1;
+        }
+        const groupNames = (bm.groups || []).map((g) => g.name);
+        for (const g of Object.keys(countByGroup)) {
+          if (!groupNames.includes(g)) groupNames.push(g);
+        }
+
+        const pillsEl = document.getElementById("groupPills");
+        const pills = [
+          `<button class="group-pill ${selectedGroup === "ALL" ? "active" : ""}" data-group="ALL">전체 (${drops.length})</button>`,
+          ...groupNames.map((g) => {
+            const cnt = countByGroup[g] || 0;
+            const active = selectedGroup === g ? "active" : "";
+            return `<button class="group-pill ${active}" data-group="${escapeHtml(g)}">${escapeHtml(g)} (${cnt})</button>`;
+          }),
+        ];
+        pillsEl.innerHTML = pills.join("");
+
+        const query = document.getElementById("brandSearchInput").value.trim().toLowerCase();
+        const gradeVal = document.getElementById("gradeFilter").value;
+        const genderVal = document.getElementById("genderFilter").value;
+
+        const filtered = drops.filter((d) => {
+          if (selectedGroup !== "ALL" && (d.group || "기타") !== selectedGroup) return false;
+          if (gradeVal && d.grade !== gradeVal) return false;
+          if (genderVal && d.gender !== genderVal) return false;
+          if (query) {
+            const hay = `${d.brandName || ""} ${d.brand || ""} ${d.name || ""} ${d.group || ""}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+
+        const grid = document.getElementById("brandDropsGrid");
+        if (!filtered.length) {
+          grid.innerHTML = `
+            <div class="card empty" style="grid-column: 1 / -1;">
+              ${
+                drops.length
+                  ? "선택한 필터 조건에 맞는 신상이 없습니다."
+                  : "아직 감지된 관심 브랜드 신상이 없습니다. 전체 상품 급증이 발생하면 자동으로 스캔되어 여기에 표시됩니다."
+              }
+            </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = filtered
+          .map((d) => {
+            const priceStr = d.price != null ? `${fmtNum(d.price)}원` : "";
+            const saleHtml = d.saleRate ? `<span class="drop-sale">${d.saleRate}%</span>` : "";
+            const subInfo = [d.category, d.gender].filter(Boolean).join(" · ");
+            return `
+              <a class="drop-card" href="${escapeHtml(d.url || "#")}" target="_blank" rel="noopener noreferrer">
+                <div class="drop-thumb-wrap">
+                  ${d.thumbnail ? `<img src="${escapeHtml(d.thumbnail)}" alt="" loading="lazy" />` : ""}
+                  ${d.grade ? `<span class="grade-tag">${escapeHtml(d.grade)}</span>` : ""}
+                  <span class="group-tag">${escapeHtml(d.group || "기타")}</span>
+                </div>
+                <div class="drop-body">
+                  <div class="drop-brand">${escapeHtml(d.brandName || d.brand || "")}</div>
+                  <div class="drop-name">${escapeHtml(d.name || "")}</div>
+                  <div class="drop-price-row">
+                    <span class="drop-price">${priceStr}</span>
+                    ${saleHtml}
+                  </div>
+                  <div class="drop-meta">
+                    <span>${escapeHtml(subInfo)}</span>
+                    <span>${formatShortTime(d.foundAt)}</span>
+                  </div>
+                </div>
+              </a>
+            `;
+          })
           .join("");
       }
 
@@ -683,6 +1086,7 @@
         renderCharts(points, rawData.threshold || 50);
         renderTable(points);
         renderLatestItems(rawData.latest_items);
+        renderBrandDrops();
       }
 
       function getDataUrls() {
@@ -719,6 +1123,12 @@
           `데이터를 아직 불러올 수 없습니다 (${lastError ? lastError.message : "unknown"}). Actions가 1회 이상 실행되면 표시됩니다.`;
       }
 
+      document.getElementById("mainNav").addEventListener("click", (e) => {
+        const btn = e.target.closest(".nav-tab");
+        if (!btn) return;
+        switchView(btn.dataset.view);
+      });
+
       document.getElementById("rangeTabs").addEventListener("click", (e) => {
         const btn = e.target.closest(".tab");
         if (!btn) return;
@@ -728,8 +1138,22 @@
         render();
       });
 
+      document.getElementById("groupPills").addEventListener("click", (e) => {
+        const btn = e.target.closest(".group-pill");
+        if (!btn) return;
+        selectedGroup = btn.dataset.group;
+        renderBrandDrops();
+      });
+
+      document.getElementById("brandSearchInput").addEventListener("input", () => renderBrandDrops());
+      document.getElementById("gradeFilter").addEventListener("change", () => renderBrandDrops());
+      document.getElementById("genderFilter").addEventListener("change", () => renderBrandDrops());
       document.getElementById("alertOnlyToggle").addEventListener("change", () => render());
       document.getElementById("refreshBtn").addEventListener("click", () => loadData());
+
+      if (window.location.hash === "#brands") {
+        switchView("brands");
+      }
 
       loadData();
       setInterval(loadData, 5 * 60 * 1000);

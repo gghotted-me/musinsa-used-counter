@@ -6,13 +6,17 @@ from pathlib import Path
 
 from monitor import (
     KST,
+    BrandSeenState,
     Config,
     FetchResult,
     MonitorState,
     append_history,
+    diff_brand_items,
     evaluate_count,
     export_dashboard_data,
     format_alert_message,
+    format_brand_drops_message,
+    load_brand_groups,
 )
 
 
@@ -166,6 +170,85 @@ class EvaluateCountTests(unittest.TestCase):
             self.assertEqual(exported["current_count"], 383700)
             self.assertEqual(len(exported["history"]), 1)
             self.assertEqual(exported["latest_items"][0]["brand"], "유니클로")
+
+    def test_zero_count_maintenance_is_ignored(self) -> None:
+        state = MonitorState(
+            last_count=382000,
+            last_checked_at=self.t0.isoformat(),
+            baseline_count=382000,
+            baseline_at=self.t0.isoformat(),
+        )
+        o_zero = evaluate_count(state, 0, self.t0 + timedelta(minutes=10), 50, 60, 30)
+        self.assertFalse(o_zero.should_alert)
+        self.assertEqual(o_zero.new_state.last_count, 382000)
+
+        # 다음 실행에서 정상 복구되어도 +382,000 오탐이 발생하지 않아야 함
+        o_recover = evaluate_count(
+            o_zero.new_state, 382010, self.t0 + timedelta(minutes=20), 50, 60, 30
+        )
+        self.assertFalse(o_recover.should_alert)
+        self.assertEqual(o_recover.instant_delta, 10)
+
+    def test_load_brand_groups_reads_project_brands_json(self) -> None:
+        all_brands, all_groups = load_brand_groups(Path("brands.json"), include_disabled_groups=True)
+        enabled_only, enabled_groups = load_brand_groups(Path("brands.json"), include_disabled_groups=False)
+        self.assertGreaterEqual(len(all_brands), 50)
+        self.assertEqual(len(all_groups), 11)
+        self.assertLess(len(enabled_only), len(all_brands))
+        self.assertGreater(len(enabled_groups), 0)
+
+    def test_diff_brand_items_catches_inserted_middle_goods_no(self) -> None:
+        t1 = self.t0.isoformat(timespec="seconds")
+        t2 = (self.t0 + timedelta(hours=1)).isoformat(timespec="seconds")
+        initial_scan = [
+            {"goodsNo": 8050000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "자켓", "foundAt": t1},
+            {"goodsNo": 8030000, "group": "아메카지", "brandName": "유니폼브릿지", "name": "셔츠", "foundAt": t1},
+        ]
+        # 최초 실행은 기준선 저장만 하고 신상 알림 0건
+        new1, state1, init1 = diff_brand_items(initial_scan, BrandSeenState(), t1)
+        self.assertTrue(init1)
+        self.assertEqual(new1, [])
+        self.assertTrue(state1.initialized)
+
+        # 다음 실행: 기존 두 상품 사이에 8040000이 뒤늦게 끼어든 경우에도 감지되어야 함
+        second_scan = [
+            {"goodsNo": 8050000, "group": "아메카지", "brandName": "아웃스탠딩", "name": "자켓", "foundAt": t2},
+            {"goodsNo": 8040000, "group": "도메스틱", "brandName": "블랭크룸", "name": "코트", "foundAt": t2},
+            {"goodsNo": 8030000, "group": "아메카지", "brandName": "유니폼브릿지", "name": "셔츠", "foundAt": t2},
+        ]
+        new2, state2, init2 = diff_brand_items(second_scan, state1, t2)
+        self.assertFalse(init2)
+        self.assertEqual([x["goodsNo"] for x in new2], [8040000])
+        self.assertEqual(len(state2.recent_drops), 1)
+        self.assertEqual(state2.recent_drops[0]["group"], "도메스틱")
+
+    def test_format_brand_drops_message_groups_and_links_dashboard(self) -> None:
+        config = Config(dashboard_url="https://gghotted-me.github.io/musinsa-used-counter/")
+        items = [
+            {
+                "goodsNo": 8050001,
+                "group": "아메카지",
+                "brandName": "아웃스탠딩",
+                "name": "데님 자켓 L",
+                "grade": "A+등급",
+                "price": 75000,
+                "url": "https://www.musinsa.com/products/8050001",
+            },
+            {
+                "goodsNo": 8050002,
+                "group": "도메스틱",
+                "brandName": "블랭크룸",
+                "name": "울 코트 M",
+                "grade": "S등급",
+                "price": 120000,
+                "url": "https://www.musinsa.com/products/8050002",
+            },
+        ]
+        msg = format_brand_drops_message(config, items, self.t0)
+        self.assertIn("관심 브랜드 신상 2개 입고", msg)
+        self.assertIn("[아메카지]", msg)
+        self.assertIn("[도메스틱]", msg)
+        self.assertIn("https://gghotted-me.github.io/musinsa-used-counter/#brands", msg)
 
 
 if __name__ == "__main__":

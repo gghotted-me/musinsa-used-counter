@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "grp_mxllv89e_85yr6",
+      "name": "유니클로",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "marimekkoxuniqlo",
+          "name": "마리메꼬 x 유니클로",
+          "nameEn": "marimekko x UNIQLO",
+          "enabled": true
+        },
+        {
+          "code": "pauljoexuniqlo",
+          "name": "폴앤조 x 유니클로",
+          "nameEn": "PAUL & JOE x UNIQLO",
+          "enabled": true
+        },
+        {
+          "code": "uniqlo_used",
+          "name": "유니클로",
+          "nameEn": "UNIQLO",
+          "enabled": true
+        },
+        {
+          "code": "uniqloandlemaire",
+          "name": "유니클로 앤 르메르",
+          "nameEn": "UNIQLO AND LEMAIRE",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxannasui",
+          "name": "유니클로 x 안나수이",
+          "nameEn": "UNIQLO x ANNA SUI",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxanyahindmarch",
+          "name": "유니클로 x 안야 힌드마치만",
+          "nameEn": "UNIQLO x ANYA HINDMARCH",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxcarineroitfeld",
+          "name": "유니클로 x 카린로이펠트",
+          "nameEn": "UNIQLO x CARINE ROITFELD",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxcomptoirdescotonniers",
+          "name": "유니클로 x 꼼뜨와 데 꼬또니에",
+          "nameEn": "uniqlo x COMPTOIR DES COTONNIERS",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxdisney",
+          "name": "유니클로 x 디즈니",
+          "nameEn": "UNIQLO x Disney",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxhelmutlang",
+          "name": "유니클로 x 헬뮤트 랭",
+          "nameEn": "UNIQLO x HELMUT LANG",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxinesdelafressange",
+          "name": "유니클로 x 이네스 드 라 프레상쥬",
+          "nameEn": "UNIQLO x INES DE LA FRESSANGE",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxjwanderson",
+          "name": "유니클로 x JW 앤더슨",
+          "nameEn": "UNIQLO x JW ANDERSON",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxmamekurogouchi",
+          "name": "유니클로 x 마메 쿠로구치",
+          "nameEn": "UNIQLO x Mame Kurogouchi",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxmarni",
+          "name": "유니클로 x 마르니",
+          "nameEn": "UNIQLO x MARNI",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxstudiosanderson",
+          "name": "유니클로 x 스튜디오샌더슨",
+          "nameEn": "UNIQLO x Studio Sanderson",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxtheory",
+          "name": "유니클로 x 띠어리",
+          "nameEn": "UNIQLO x Theory",
+          "enabled": true
+        },
+        {
+          "code": "uniqloxtomasmaier",
+          "name": "유니클로 x 토마스 마이어",
+          "nameEn": "UNIQLO x tomas maier",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm142c_pss49",
+      "name": "무신사",
+      "enabled": true,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "musinsastandard",
+          "name": "무신사 스탠다드",
+          "nameEn": "MUSINSA STANDARD",
+          "enabled": true
+        },
+        {
+          "code": "musinsastandardsp",
+          "name": "무신사 스탠다드 스포츠",
+          "nameEn": "MUSINSA STANDARD SPORTS",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm22ga_di51l",
+      "name": "아메카지",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "outstanding",
+          "name": "아웃스탠딩",
+          "nameEn": "OUTSTANDING",
+          "enabled": true
+        },
+        {
+          "code": "uniformbridge",
+          "name": "유니폼브릿지",
+          "nameEn": "UNIFORM BRIDGE",
+          "enabled": true
+        },
+        {
+          "code": "espionage",
+          "name": "에스피오나지",
+          "nameEn": "ESPIONAGE",
+          "enabled": true
+        },
+        {
+          "code": "frizmworks",
+          "name": "프리즘웍스",
+          "nameEn": "FRIZMWORKS",
+          "enabled": true
+        },
+        {
+          "code": "bronson",
+          "name": "브론슨",
+          "nameEn": "BRONSON",
+          "enabled": true
+        },
+        {
+          "code": "alphaindustries",
+          "name": "알파 인더스트리",
+          "nameEn": "ALPHA INDUSTRIES",
+          "enabled": true
+        },
+        {
+          "code": "nonstock",
+          "name": "논스탁",
+          "nameEn": "NONSTOCK",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm48lo_b5slo",
+      "name": "헤지스",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "hazzys1",
+          "name": "헤지스",
+          "nameEn": "HAZZYS",
+          "enabled": true
+        },
+        {
+          "code": "hishazzys",
+          "name": "히스헤지스",
+          "nameEn": "HIS HAZZYS",
+          "enabled": true
+        },
+        {
+          "code": "phiz",
+          "name": "헤지스 피즈",
+          "nameEn": "HAZZYS PHIZ",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm59fl_k9j0k",
+      "name": "빈폴",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "beanpole",
+          "name": "빈폴",
+          "nameEn": "BEAN POLE",
+          "enabled": true
+        },
+        {
+          "code": "beanpolemen",
+          "name": "빈폴 멘",
+          "nameEn": "BEANPOLE MEN",
+          "enabled": true
+        },
+        {
+          "code": "beanpoleoutdoor",
+          "name": "빈폴아웃도어",
+          "nameEn": "BEANPOLE OUTDOOR",
+          "enabled": true
+        },
+        {
+          "code": "beanpolesport",
+          "name": "빈폴 스포츠",
+          "nameEn": "BEANPOLE SPORT",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm63qh_zhex8",
+      "name": "시리즈",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "247series",
+          "name": "247시리즈",
+          "nameEn": "247SERIES",
+          "enabled": true
+        },
+        {
+          "code": "epigrambyseries_used",
+          "name": "시리즈 에피그램",
+          "nameEn": "Epigram by Series",
+          "enabled": true
+        },
+        {
+          "code": "series",
+          "name": "시리즈",
+          "nameEn": "SERIES",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlm7i0o_f9uz8",
+      "name": "도메스틱",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "blankroom",
+          "name": "블랭크룸",
+          "nameEn": "BLANKROOM",
+          "enabled": true
+        },
+        {
+          "code": "nonblank",
+          "name": "넌블랭크",
+          "nameEn": "NONBLANK",
+          "enabled": true
+        },
+        {
+          "code": "fabregat",
+          "name": "파브레가",
+          "nameEn": "FABREGAT",
+          "enabled": true
+        },
+        {
+          "code": "roughside",
+          "name": "러프사이드",
+          "nameEn": "ROUGHSIDE",
+          "enabled": true
+        },
+        {
+          "code": "afterpray",
+          "name": "애프터프레이",
+          "nameEn": "AFTER PRAY",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxlmcs4l_zxren",
+      "name": "니트 브랜드",
+      "enabled": false,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "unionblue",
+          "name": "유니온블루",
+          "nameEn": "UNION BLUE",
+          "enabled": true
+        },
+        {
+          "code": "fallbreak",
+          "name": "폴브레이크",
+          "nameEn": "FALL BREAK",
+          "enabled": true
+        },
+        {
+          "code": "mimthewardrobe",
+          "name": "밈더워드로브",
+          "nameEn": "MIMTHEWARDROBE",
+          "enabled": true
+        },
+        {
+          "code": "intheraw",
+          "name": "인더로우",
+          "nameEn": "INTHERAW",
+          "enabled": true
+        },
+        {
+          "code": "firstfloor",
+          "name": "퍼스트플로어",
+          "nameEn": "FIRSTFLOOR",
+          "enabled": true
+        },
+        {
+          "code": "guernseywoollens",
+          "name": "건지 울른스",
+          "nameEn": "Guernsey Woollens",
+          "enabled": true
+        },
+        {
+          "code": "theknitcompany",
+          "name": "더니트컴퍼니",
+          "nameEn": "THEKNITCOMPANY",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxn2ibca_y7ics",
+      "name": "LF",
+      "enabled": true,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "ilcorso",
+          "name": "일꼬르소",
+          "nameEn": "IL CORSO",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxn2wg2k_40zje",
+      "name": "기타 대기업",
+      "enabled": true,
+      "collapsed": true,
+      "brands": [
+        {
+          "code": "brownyard",
+          "name": "브라운야드",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "henrycottons",
+          "name": "헨리코튼",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "tngt",
+          "name": "티엔지티",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "timehomme_used",
+          "name": "타임옴므",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "time_used",
+          "name": "타임",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "system_used",
+          "name": "시스템",
+          "nameEn": "",
+          "enabled": true
+        },
+        {
+          "code": "systemhomme_used",
+          "name": "시스템옴므",
+          "nameEn": "",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "grp_mxojrwl2_x5oeu",
+      "name": "스포티",
+      "enabled": true,
+      "collapsed": false,
+      "brands": [
+        {
+          "code": "blackyak",
+          "name": "블랙야크",
+          "nameEn": "BLACKYAK",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "autoSyncOnCategoryChange": true,
+    "panelOpen": false,
+    "preserveExternalBrands": false,
+    "showInlineBar": true,
+    "autoApplyOnToggle": true,
+    "drawerWidth": 340
+  }
+}

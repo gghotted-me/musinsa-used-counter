@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""무신사 유즈드(MUSINSA USED) 상품 수 모니터링 및 텔레그램 알림 스크립트.
+"""무신사 유즈드(MUSINSA USED) 상품 수 모니터링, 관심 브랜드 신상 감지 및 텔레그램 알림 스크립트.
 
 외부 라이브러리 없이 Python 3.10+ 표준 라이브러리만으로 동작합니다.
 로컬 상시 실행(--loop), 1회 실행(--once, GitHub Actions/작업 스케줄러용),
-텔레그램 연동 테스트(--test-notify)를 지원합니다.
+관심 브랜드 수동 스캔(--scan-brands), 텔레그램 연동 테스트(--test-notify)를 지원합니다.
 """
 
 from __future__ import annotations
@@ -13,12 +13,14 @@ import csv
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,7 @@ USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Safari/537.36"
 )
+THUMB_DATE_RE = re.compile(r"/goods_img/(\d{8})/")
 
 
 @dataclass
@@ -47,6 +50,13 @@ class Config:
     data_dir: Path = Path("data")
     site_dir: Path = Path("site")
     dashboard_max_points: int = 2000
+    brands_file: Path = Path("brands.json")
+    brand_monitor_all_groups: bool = True
+    brand_scan_lookback_days: int = 14
+    brand_scan_max_pages: int = 10
+    brand_chunk_size: int = 20
+    brand_dashboard_max_drops: int = 300
+    dashboard_url: str = ""
 
 
 @dataclass
@@ -57,6 +67,22 @@ class MonitorState:
     baseline_at: str | None = None
     last_alert_at: str | None = None
     last_alert_count: int | None = None
+
+
+@dataclass
+class BrandEntry:
+    code: str
+    name: str
+    group_name: str
+    group_id: str
+
+
+@dataclass
+class BrandSeenState:
+    initialized: bool = False
+    last_scan_at: str | None = None
+    seen_goods_nos: list[int] = field(default_factory=list)
+    recent_drops: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -75,6 +101,14 @@ class CheckOutcome:
     should_alert: bool
     reason: str
     new_state: MonitorState
+
+
+@dataclass
+class BrandScanResult:
+    scanned_count: int
+    new_items: list[dict[str, Any]]
+    initialized_now: bool
+    pages_fetched: int
 
 
 def load_dotenv(env_path: Path = Path(".env")) -> None:
@@ -103,6 +137,24 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    return raw in {"1", "true", "yes", "y", "on"}
+
+
+def _default_dashboard_url() -> str:
+    explicit = os.environ.get("DASHBOARD_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/") + "/"
+    gh_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if "/" in gh_repo:
+        owner, repo = gh_repo.split("/", 1)
+        return f"https://{owner}.github.io/{repo}/"
+    return ""
+
+
 def load_config(args: argparse.Namespace) -> Config:
     load_dotenv()
     return Config(
@@ -126,7 +178,33 @@ def load_config(args: argparse.Namespace) -> Config:
         data_dir=Path(os.environ.get("DATA_DIR", "data")),
         site_dir=Path(os.environ.get("SITE_DIR", "site")),
         dashboard_max_points=_env_int("DASHBOARD_MAX_POINTS", 2000),
+        brands_file=Path(os.environ.get("BRANDS_FILE", "brands.json")),
+        brand_monitor_all_groups=_env_bool("BRAND_MONITOR_ALL_GROUPS", True),
+        brand_scan_lookback_days=_env_int("BRAND_SCAN_LOOKBACK_DAYS", 14),
+        brand_scan_max_pages=_env_int("BRAND_SCAN_MAX_PAGES", 10),
+        brand_chunk_size=_env_int("BRAND_CHUNK_SIZE", 20),
+        brand_dashboard_max_drops=_env_int("BRAND_DASHBOARD_MAX_DROPS", 300),
+        dashboard_url=_default_dashboard_url(),
     )
+
+
+def _http_get_json(url: str, referer: str, timeout: int = 15, retries: int = 3) -> dict[str, Any]:
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/plain, */*",
+        "Referer": referer,
+    }
+    last_error: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, ValueError, json.JSONDecodeError) as exc:
+            last_error = exc
+            if attempt < retries:
+                time.sleep(2 * attempt)
+    raise RuntimeError(f"무신사 API 조회 실패 ({retries}회 시도): {last_error}")
 
 
 def fetch_musinsa_used(config: Config, timeout: int = 15, retries: int = 3) -> FetchResult:
@@ -142,33 +220,243 @@ def fetch_musinsa_used(config: Config, timeout: int = 15, retries: int = 3) -> F
         }
     )
     url = f"{API_URL}?{params}"
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/plain, */*",
-        "Referer": f"https://www.musinsa.com/category/{config.category_code}/goods?gf={config.gender_filter}",
+    referer = f"https://www.musinsa.com/category/{config.category_code}/goods?gf={config.gender_filter}"
+    payload = _http_get_json(url, referer=referer, timeout=timeout, retries=retries)
+    data = payload.get("data") or {}
+    pagination = data.get("pagination") or {}
+    total_count = int(pagination["totalCount"])
+    items = data.get("list") or []
+    return FetchResult(
+        total_count=total_count,
+        latest_items=items[: config.preview_items],
+        checked_at=datetime.now(KST),
+    )
+
+
+def load_brand_groups(
+    brands_file: Path,
+    include_disabled_groups: bool = True,
+) -> tuple[list[BrandEntry], list[dict[str, Any]]]:
+    """brands.json(groups 구조)에서 모니터링할 브랜드 목록과 그룹 요약 정보를 로드합니다."""
+    if not brands_file.is_file():
+        return [], []
+    try:
+        raw = json.loads(brands_file.read_text(encoding="utf-8"))
+    except (ValueError, json.JSONDecodeError, OSError) as exc:
+        print(f"[경고] {brands_file} 파싱 실패: {exc}", file=sys.stderr)
+        return [], []
+
+    entries: list[BrandEntry] = []
+    group_summaries: list[dict[str, Any]] = []
+    seen_codes: set[str] = set()
+
+    for grp in raw.get("groups") or []:
+        if not include_disabled_groups and not grp.get("enabled", True):
+            continue
+        grp_name = str(grp.get("name") or "기타")
+        grp_id = str(grp.get("id") or grp_name)
+        grp_count = 0
+        for b in grp.get("brands") or []:
+            if not b.get("enabled", True):
+                continue
+            code = str(b.get("code") or "").strip()
+            if not code or code in seen_codes:
+                continue
+            seen_codes.add(code)
+            name = str(b.get("name") or b.get("nameEn") or code)
+            entries.append(BrandEntry(code=code, name=name, group_name=grp_name, group_id=grp_id))
+            grp_count += 1
+        if grp_count > 0:
+            group_summaries.append({"id": grp_id, "name": grp_name, "count": grp_count})
+
+    return entries, group_summaries
+
+
+def extract_thumbnail_date(thumbnail_url: str) -> str | None:
+    """썸네일 URL에서 입고/촬영 날짜(YYYYMMDD)를 추출합니다."""
+    match = THUMB_DATE_RE.search(thumbnail_url or "")
+    return match.group(1) if match else None
+
+
+def normalize_brand_item(
+    raw_item: dict[str, Any],
+    brand_map: dict[str, BrandEntry],
+    found_at_iso: str,
+) -> dict[str, Any]:
+    brand_code = str(raw_item.get("brand") or "").strip()
+    entry = brand_map.get(brand_code)
+    price = raw_item.get("price")
+    normal_price = raw_item.get("normalPrice")
+    sale_rate = raw_item.get("saleRate")
+    thumb = str(raw_item.get("thumbnail") or "")
+    return {
+        "goodsNo": int(raw_item["goodsNo"]),
+        "group": entry.group_name if entry else "기타",
+        "brand": brand_code,
+        "brandName": str(raw_item.get("brandName") or (entry.name if entry else brand_code)),
+        "name": str(raw_item.get("goodsName") or ""),
+        "price": int(price) if isinstance(price, (int, float)) else None,
+        "normalPrice": int(normal_price) if isinstance(normal_price, (int, float)) else None,
+        "saleRate": int(sale_rate) if isinstance(sale_rate, (int, float)) else 0,
+        "grade": str(raw_item.get("usedConditionGrade") or ""),
+        "category": str(raw_item.get("displayCategoryDepth2Name") or ""),
+        "gender": str(raw_item.get("displayGenderText") or ""),
+        "url": str(raw_item.get("goodsLinkUrl") or f"https://www.musinsa.com/products/{raw_item['goodsNo']}"),
+        "thumbnail": thumb,
+        "imageDate": extract_thumbnail_date(thumb),
+        "foundAt": found_at_iso,
     }
 
-    last_error: Exception | None = None
-    for attempt in range(1, retries + 1):
-        try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            data = payload.get("data") or {}
-            pagination = data.get("pagination") or {}
-            total_count = int(pagination["totalCount"])
-            items = data.get("list") or []
-            return FetchResult(
-                total_count=total_count,
-                latest_items=items[: config.preview_items],
-                checked_at=datetime.now(KST),
-            )
-        except (urllib.error.URLError, KeyError, ValueError, json.JSONDecodeError) as exc:
-            last_error = exc
-            if attempt < retries:
-                time.sleep(2 * attempt)
 
-    raise RuntimeError(f"무신사 API 조회 실패 ({retries}회 시도): {last_error}")
+def load_brand_seen_state(path: Path) -> BrandSeenState:
+    if not path.is_file():
+        return BrandSeenState()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return BrandSeenState(
+            initialized=bool(raw.get("initialized", False)),
+            last_scan_at=raw.get("last_scan_at"),
+            seen_goods_nos=[int(x) for x in (raw.get("seen_goods_nos") or [])],
+            recent_drops=list(raw.get("recent_drops") or []),
+        )
+    except (ValueError, json.JSONDecodeError, OSError):
+        return BrandSeenState()
+
+
+def save_brand_seen_state(path: Path, state: BrandSeenState) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(asdict(state), ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
+def diff_brand_items(
+    scanned_items: list[dict[str, Any]],
+    brand_state: BrandSeenState,
+    now_iso: str,
+    max_seen: int = 50000,
+    max_recent_drops: int = 300,
+) -> tuple[list[dict[str, Any]], BrandSeenState, bool]:
+    """스캔된 관심 브랜드 상품 목록과 기존 seen 집합을 비교해 새 상품만 추출합니다.
+
+    goodsNo 차집합 비교를 사용하므로, 최신순 중간에 뒤늦게 끼어든 상품도 빠짐없이 잡아냅니다.
+    """
+    deduped: dict[int, dict[str, Any]] = {}
+    for item in scanned_items:
+        gno = int(item["goodsNo"])
+        if gno not in deduped:
+            deduped[gno] = item
+
+    seen_set = set(brand_state.seen_goods_nos)
+    initialized_now = False
+
+    if not brand_state.initialized:
+        initialized_now = True
+        new_items: list[dict[str, Any]] = []
+    else:
+        new_items = [item for gno, item in deduped.items() if gno not in seen_set]
+        new_items.sort(key=lambda x: x["goodsNo"], reverse=True)
+
+    merged_seen = sorted(seen_set | set(deduped.keys()), reverse=True)[:max_seen]
+
+    existing_by_no = {int(d["goodsNo"]): d for d in brand_state.recent_drops if "goodsNo" in d}
+    for item in reversed(new_items):
+        existing_by_no[int(item["goodsNo"])] = item
+    # 새로 발견된 상품을 맨 위로 유지 (foundAt 내림차순, 같으면 goodsNo 내림차순)
+    merged_drops = sorted(
+        existing_by_no.values(),
+        key=lambda x: (str(x.get("foundAt") or ""), int(x.get("goodsNo") or 0)),
+        reverse=True,
+    )[:max_recent_drops]
+
+    new_state = BrandSeenState(
+        initialized=True,
+        last_scan_at=now_iso,
+        seen_goods_nos=merged_seen,
+        recent_drops=merged_drops,
+    )
+    return new_items, new_state, initialized_now
+
+
+def scan_brands(
+    config: Config,
+    brands: list[BrandEntry],
+    brand_state: BrandSeenState,
+    now: datetime,
+) -> tuple[BrandScanResult, BrandSeenState]:
+    """관심 브랜드들을 청크 단위로 묶어 최근 N일치 구간을 빠짐없이 스캔합니다."""
+    now_iso = now.isoformat(timespec="seconds")
+    cutoff_date = (now - timedelta(days=max(1, config.brand_scan_lookback_days))).strftime("%Y%m%d")
+    brand_map = {b.code: b for b in brands}
+    referer = f"https://www.musinsa.com/category/{config.category_code}/goods?gf={config.gender_filter}"
+
+    chunk_size = max(1, config.brand_chunk_size)
+    chunks = [brands[i : i + chunk_size] for i in range(0, len(brands), chunk_size)]
+
+    scanned_items: list[dict[str, Any]] = []
+    pages_fetched = 0
+
+    for chunk in chunks:
+        codes_param = ",".join(b.code for b in chunk)
+        params = urllib.parse.urlencode(
+            {
+                "gf": config.gender_filter,
+                "category": config.category_code,
+                "caller": "CATEGORY",
+                "sortCode": "NEW",
+                "size": "100",
+                "brand": codes_param,
+                "page": "1",
+            }
+        )
+        page_url = f"{API_URL}?{params}"
+
+        for page in range(1, max(1, config.brand_scan_max_pages) + 1):
+            payload = _http_get_json(page_url, referer=referer)
+            pages_fetched += 1
+            data = payload.get("data") or {}
+            items = data.get("list") or []
+            pagination = data.get("pagination") or {}
+
+            if not items:
+                break
+
+            page_dates: list[str] = []
+            for raw_item in items:
+                norm = normalize_brand_item(raw_item, brand_map, now_iso)
+                scanned_items.append(norm)
+                if norm["imageDate"]:
+                    page_dates.append(norm["imageDate"])
+
+            # 이 페이지의 모든 상품 이미지 날짜가 lookback 기준일보다 오래되면 중단
+            if page_dates and max(page_dates) < cutoff_date:
+                break
+
+            has_next = bool(pagination.get("hasNext"))
+            next_base = pagination.get("nextPageUrl")
+            if not has_next or not next_base or page >= config.brand_scan_max_pages:
+                break
+
+            sep = "&" if "?" in next_base else "?"
+            page_url = f"{next_base}{sep}page={page + 1}"
+            time.sleep(0.25)
+
+    new_items, new_brand_state, initialized_now = diff_brand_items(
+        scanned_items=scanned_items,
+        brand_state=brand_state,
+        now_iso=now_iso,
+        max_recent_drops=config.brand_dashboard_max_drops,
+    )
+    return (
+        BrandScanResult(
+            scanned_count=len(scanned_items),
+            new_items=new_items,
+            initialized_now=initialized_now,
+            pages_fetched=pages_fetched,
+        ),
+        new_brand_state,
+    )
 
 
 def load_state(state_path: Path) -> MonitorState:
@@ -245,11 +533,23 @@ def evaluate_count(
     """현재 상품 수와 이전 상태를 비교해 알림 발송 여부를 판단합니다.
 
     감지 방식:
-    1. 직전 체크 대비 `threshold` 이상 즉시 증가한 경우
-    2. 최근 `window_minutes` 이내 기준점(baseline) 대비 누적 증가량이 `threshold` 이상인 경우
-       (예: 10분마다 +25개씩 30분 동안 업데이트되어 총 +75개가 된 경우에도 감지)
+    1. 점검 등으로 일시적 0건 응답이 오면 이전 기준값을 유지하며 무시 (오탐 방지)
+    2. 직전 체크 대비 `threshold` 이상 즉시 증가한 경우
+    3. 최근 `window_minutes` 이내 기준점(baseline) 대비 누적 증가량이 `threshold` 이상인 경우
     """
     now_iso = now.isoformat(timespec="seconds")
+
+    # 점검 등으로 totalCount가 0으로 내려온 경우 기존 상태 보호
+    if current_count <= 0 and state.last_count is not None and state.last_count > 0:
+        return CheckOutcome(
+            current_count=current_count,
+            previous_count=state.last_count,
+            instant_delta=0,
+            window_delta=0,
+            should_alert=False,
+            reason="API 점검/비정상 0건 응답 무시",
+            new_state=state,
+        )
 
     # 최초 실행: 기준점만 저장하고 알림은 보내지 않음
     if state.last_count is None:
@@ -345,7 +645,7 @@ def format_alert_message(
     outcome: CheckOutcome,
     is_test: bool = False,
 ) -> str:
-    """텔레그램 HTML 형식 알림 메시지를 생성합니다."""
+    """텔레그램 HTML 형식 전체 급증 알림 메시지를 생성합니다."""
     checked_str = result.checked_at.strftime("%Y-%m-%d %H:%M:%S KST")
     gender_label = {"A": "전체", "M": "남성", "F": "여성"}.get(config.gender_filter, config.gender_filter)
     page_url = (
@@ -393,6 +693,56 @@ def format_alert_message(
     return "\n".join(lines)
 
 
+def format_brand_drops_message(
+    config: Config,
+    new_items: list[dict[str, Any]],
+    checked_at: datetime,
+    max_lines: int = 20,
+) -> str:
+    """관심 브랜드 신상품 묶음 요약 텔레그램 HTML 메시지를 생성합니다."""
+    checked_str = checked_at.strftime("%Y-%m-%d %H:%M KST")
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for item in new_items:
+        grouped[str(item.get("group") or "기타")].append(item)
+
+    group_summary = ", ".join(f"{html.escape(g)}({len(items)})" for g, items in grouped.items())
+    lines = [
+        f"<b>🏷️ 관심 브랜드 신상 {len(new_items):,}개 입고!</b>",
+        f"• 그룹별: {group_summary}",
+        f"• 확인 시각: {checked_str}",
+        "",
+    ]
+
+    shown = 0
+    for grp_name, items in grouped.items():
+        if shown >= max_lines:
+            break
+        lines.append(f"<b>[{html.escape(grp_name)}]</b>")
+        for item in items:
+            if shown >= max_lines:
+                break
+            brand = html.escape(str(item.get("brandName") or ""))
+            name = html.escape(str(item.get("goodsName") or item.get("name") or ""))
+            grade = html.escape(str(item.get("grade") or ""))
+            price = item.get("price")
+            price_str = f"{int(price):,}원" if isinstance(price, (int, float)) else ""
+            meta = " · ".join(part for part in [grade, price_str] if part)
+            item_url = html.escape(str(item.get("url") or ""))
+            lines.append(f'• <a href="{item_url}">[{brand}] {name}</a> ({meta})')
+            shown += 1
+
+    remaining = len(new_items) - shown
+    if remaining > 0:
+        lines.append("")
+        lines.append(f"… 외 <b>{remaining:,}개</b> 더 있음")
+
+    if config.dashboard_url:
+        lines.append("")
+        lines.append(f'👉 <a href="{html.escape(config.dashboard_url)}#brands">웹 대시보드에서 전체 신상 보기</a>')
+
+    return "\n".join(lines)
+
+
 def send_telegram_message(bot_token: str, chat_id: str, text: str, timeout: int = 15) -> None:
     if not bot_token or not chat_id:
         raise ValueError("TELEGRAM_BOT_TOKEN 또는 TELEGRAM_CHAT_ID가 설정되지 않았습니다.")
@@ -423,7 +773,12 @@ def send_telegram_message(bot_token: str, chat_id: str, text: str, timeout: int 
         raise RuntimeError(f"텔레그램 전송 실패 (HTTP {exc.code}): {detail}") from exc
 
 
-def write_github_summary(result: FetchResult, outcome: CheckOutcome, alert_status: str) -> None:
+def write_github_summary(
+    result: FetchResult,
+    outcome: CheckOutcome,
+    alert_status: str,
+    brand_summary: str = "",
+) -> None:
     """GitHub Actions 실행 요약($GITHUB_STEP_SUMMARY)에 결과를 기록합니다."""
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
@@ -431,19 +786,21 @@ def write_github_summary(result: FetchResult, outcome: CheckOutcome, alert_statu
     checked_str = result.checked_at.strftime("%Y-%m-%d %H:%M:%S KST")
     sign_instant = "+" if outcome.instant_delta >= 0 else ""
     sign_window = "+" if outcome.window_delta >= 0 else ""
-    content = (
-        "### 무신사 유즈드 모니터링 결과\n\n"
-        "| 항목 | 값 |\n"
-        "| --- | --- |\n"
-        f"| 확인 시각 | `{checked_str}` |\n"
-        f"| 현재 상품 수 | **{outcome.current_count:,}개** |\n"
-        f"| 직전 대비 | `{sign_instant}{outcome.instant_delta:,}개` |\n"
-        f"| 누적 변동 | `{sign_window}{outcome.window_delta:,}개` |\n"
-        f"| 판단 결과 | {outcome.reason} |\n"
-        f"| 알림 상태 | {alert_status} |\n"
-    )
+    rows = [
+        "### 무신사 유즈드 모니터링 결과\n",
+        "| 항목 | 값 |",
+        "| --- | --- |",
+        f"| 확인 시각 | `{checked_str}` |",
+        f"| 현재 상품 수 | **{outcome.current_count:,}개** |",
+        f"| 직전 대비 | `{sign_instant}{outcome.instant_delta:,}개` |",
+        f"| 누적 변동 | `{sign_window}{outcome.window_delta:,}개` |",
+        f"| 판단 결과 | {outcome.reason} |",
+        f"| 알림 상태 | {alert_status} |",
+    ]
+    if brand_summary:
+        rows.append(f"| 관심 브랜드 스캔 | {brand_summary} |")
     with Path(summary_path).open("a", encoding="utf-8") as f:
-        f.write(content)
+        f.write("\n".join(rows) + "\n")
 
 
 def export_dashboard_data(
@@ -452,6 +809,9 @@ def export_dashboard_data(
     outcome: CheckOutcome,
     config: Config,
     out_path: Path,
+    brand_groups: list[dict[str, Any]] | None = None,
+    total_brands: int = 0,
+    brand_state: BrandSeenState | None = None,
 ) -> None:
     """웹 대시보드(GitHub Pages)용 JSON 데이터 파일을 생성합니다."""
     history: list[dict[str, Any]] = []
@@ -487,6 +847,16 @@ def export_dashboard_data(
         for item in result.latest_items
     ]
 
+    brand_monitor = {
+        "enabled": total_brands > 0,
+        "total_brands": total_brands,
+        "groups": brand_groups or [],
+        "lookback_days": config.brand_scan_lookback_days,
+        "initialized": bool(brand_state.initialized) if brand_state else False,
+        "last_scan_at": brand_state.last_scan_at if brand_state else None,
+        "recent_drops": brand_state.recent_drops if brand_state else [],
+    }
+
     payload = {
         "updated_at": result.checked_at.isoformat(timespec="seconds"),
         "current_count": outcome.current_count,
@@ -499,6 +869,7 @@ def export_dashboard_data(
         "gender_filter": config.gender_filter,
         "latest_items": latest_items,
         "history": history,
+        "brand_monitor": brand_monitor,
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -508,9 +879,15 @@ def export_dashboard_data(
     )
 
 
-def run_once(config: Config, dry_run: bool = False, test_notify: bool = False) -> CheckOutcome:
+def run_once(
+    config: Config,
+    dry_run: bool = False,
+    test_notify: bool = False,
+    force_scan_brands: bool = False,
+) -> CheckOutcome:
     state_path = config.data_dir / "state.json"
     history_path = config.data_dir / "history.csv"
+    brand_seen_path = config.data_dir / "brand_seen.json"
 
     result = fetch_musinsa_used(config)
     state = load_state(state_path)
@@ -556,24 +933,71 @@ def run_once(config: Config, dry_run: bool = False, test_notify: bool = False) -
             print("[완료] 텔레그램 급증 알림을 전송했습니다.")
             alert_status = "발송 완료"
 
+    # 관심 브랜드 스캔 (초기 기준선 생성 1회, 급증 감지 시, 또는 --scan-brands 수동 실행 시)
+    brands, brand_groups = load_brand_groups(
+        config.brands_file,
+        include_disabled_groups=config.brand_monitor_all_groups,
+    )
+    brand_state = load_brand_seen_state(brand_seen_path)
+    brand_summary = ""
+
+    should_scan_brands = bool(brands) and (
+        force_scan_brands or outcome.should_alert or not brand_state.initialized
+    )
+    if should_scan_brands:
+        try:
+            scan_res, brand_state = scan_brands(config, brands, brand_state, result.checked_at)
+            if scan_res.initialized_now:
+                brand_summary = (
+                    f"초기 기준선 저장 완료 ({len(brands)}개 브랜드 / "
+                    f"{scan_res.scanned_count:,}개 상품 / {scan_res.pages_fetched}페이지)"
+                )
+                print(f"[브랜드] {brand_summary}")
+            elif scan_res.new_items:
+                brand_summary = (
+                    f"신상 {len(scan_res.new_items):,}개 발견 "
+                    f"(스캔 {scan_res.scanned_count:,}개 / {scan_res.pages_fetched}페이지)"
+                )
+                print(f"[브랜드] {brand_summary}")
+                b_msg = format_brand_drops_message(config, scan_res.new_items, result.checked_at)
+                if dry_run:
+                    print("\n--- [DRY-RUN 관심 브랜드 신상 알림] ---\n" + b_msg + "\n---------------------------------------")
+                elif config.telegram_bot_token and config.telegram_chat_id:
+                    send_telegram_message(config.telegram_bot_token, config.telegram_chat_id, b_msg)
+                    print("[완료] 텔레그램 관심 브랜드 신상 알림을 전송했습니다.")
+            else:
+                brand_summary = (
+                    f"신상 없음 (스캔 {scan_res.scanned_count:,}개 / {scan_res.pages_fetched}페이지)"
+                )
+                print(f"[브랜드] {brand_summary}")
+        except Exception as exc:  # noqa: BLE001
+            brand_summary = f"스캔 오류: {exc}"
+            print(f"[경고] 관심 브랜드 스캔 중 오류: {exc}", file=sys.stderr)
+
     if not dry_run:
         save_state(state_path, outcome.new_state)
-        append_history(history_path, result.checked_at, outcome)
+        if outcome.current_count > 0:
+            append_history(history_path, result.checked_at, outcome)
+        if should_scan_brands:
+            save_brand_seen_state(brand_seen_path, brand_state)
         export_dashboard_data(
             history_path=history_path,
             result=result,
             outcome=outcome,
             config=config,
             out_path=config.site_dir / "data.json",
+            brand_groups=brand_groups,
+            total_brands=len(brands),
+            brand_state=brand_state,
         )
 
-    write_github_summary(result, outcome, alert_status)
+    write_github_summary(result, outcome, alert_status, brand_summary=brand_summary)
     return outcome
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="무신사 유즈드 상품 수 모니터링 & 텔레그램 알림 툴"
+        description="무신사 유즈드 상품 수 모니터링 & 관심 브랜드 신상 알림 툴"
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -590,6 +1014,11 @@ def parse_args() -> argparse.Namespace:
         "--test-notify",
         action="store_true",
         help="현재 상품 수로 텔레그램 테스트 알림을 즉시 1회 전송합니다.",
+    )
+    parser.add_argument(
+        "--scan-brands",
+        action="store_true",
+        help="급증 여부와 관계없이 관심 브랜드 신상 스캔을 즉시 실행합니다.",
     )
     parser.add_argument(
         "--dry-run",
@@ -626,8 +1055,14 @@ def main() -> int:
         try:
             while True:
                 try:
-                    run_once(config, dry_run=args.dry_run, test_notify=args.test_notify)
+                    run_once(
+                        config,
+                        dry_run=args.dry_run,
+                        test_notify=args.test_notify,
+                        force_scan_brands=args.scan_brands,
+                    )
                     args.test_notify = False
+                    args.scan_brands = False
                 except Exception as exc:  # noqa: BLE001
                     now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")
                     print(f"[{now_str}] [오류] {exc}", file=sys.stderr)
@@ -636,7 +1071,12 @@ def main() -> int:
             print("\n모니터링을 종료합니다.")
             return 0
 
-    run_once(config, dry_run=args.dry_run, test_notify=args.test_notify)
+    run_once(
+        config,
+        dry_run=args.dry_run,
+        test_notify=args.test_notify,
+        force_scan_brands=args.scan_brands,
+    )
     return 0
 
 
